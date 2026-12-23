@@ -23,6 +23,9 @@ class Render(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.path = Path(self.tmp.name)/'trip.json'
+        self.path.with_name('plan.json').write_text(json.dumps(self.data))
+        for name in ('reservations.md','route-review.md'):
+            self.path.with_name(name).write_text('Test only')
 
     def render(self):
         self.path.write_text(json.dumps(self.data))
@@ -61,6 +64,17 @@ class Render(unittest.TestCase):
         self.path.write_text(json.dumps(self.data))
         with self.assertRaisesRegex(ValueError,'缺少路线审查数据'):
             build.build(self.path, strict=True)
+
+    def test_unreviewed_changes(self):
+        self.data['info']=dict(start='A',end='B',transport=[0],allocation='x',
+                               labels=['A','B'],weights=[[1],[1]])
+        self.data['costs'][0][2]+=10
+        self.path.write_text(json.dumps(self.data))
+        with self.assertRaisesRegex(ValueError,'costs'):
+            build.build(self.path,strict=True)
+        self.path.with_name('route-review.md').write_text('')
+        with self.assertRaisesRegex(ValueError,'route-review'):
+            build.build(self.path,strict=True)
 
     def test_nights(self):
         self.data['end'] = '2027-01-02'

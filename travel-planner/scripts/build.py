@@ -7,7 +7,7 @@ import json
 import math
 import sys
 from atlas import backdrop, fallback
-from check_plan import audit
+from check_plan import audit, verify_review
 from traces import validate_traces
 
 ASSETS = Path(__file__).resolve().parents[1] / 'assets'
@@ -128,6 +128,7 @@ def build(src, strict=False):
             print('需判断', warning)
         if strict:
             check(not errors, '\n'.join(errors))
+            verify_review(src.resolve().parent,t)
         for d, row in zip(t['days'], rows):
             d['minutes'] = row[2:8]
             d['steps'] = [[a+'–'+b, start if start==end else start+' → '+end,

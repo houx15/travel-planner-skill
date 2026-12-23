@@ -130,6 +130,26 @@ def audit(t):
     return rows, errors, review
 
 
+def verify_review(root,trip):
+    for name in ('reservations.md','plan.json','route-review.md'):
+        f = root/name
+        if not f.is_file() or not f.read_text(encoding='utf8').strip():
+            raise ValueError('正式构建前先完成 '+name)
+    plan=json.loads((root/'plan.json').read_text(encoding='utf8'))
+    for name in ('start','end','people','pace','costs','currency','limit'):
+        if trip[name]!=plan[name]:
+            raise ValueError(f'路线与网页的 {name} 不一致')
+    if len(trip['days'])!=len(plan['days']):
+        raise ValueError('天数不同')
+    for n,(d,approved) in enumerate(zip(trip['days'],plan['days']),1):
+        for field in ('blocks','fallback','walkKm','drive','kind','decisions','why'):
+            if d.get(field)!=approved.get(field):
+                raise ValueError(f'D{n} {field} 与审阅稿不同')
+        for *_,ref in d['blocks']:
+            if ref and plan['sources'][ref]!=trip['sources'][ref]:
+                raise ValueError(f'D{n} {ref} 依据变化')
+
+
 def main(path):
     rows, errors, review = audit(json.loads(Path(path).read_text(encoding='utf8')))
     print('日 类型 净体验 驾车 其他移动 餐 缓冲 休息 步行km')

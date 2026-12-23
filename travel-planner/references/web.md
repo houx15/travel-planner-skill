@@ -1,6 +1,6 @@
 # 网页数据
 
-将审过的 plan.json 复制为 UTF-8 的 trip.json，在原数据上补充网页字段。下方只展示网页层，正式构建同时需要 [路线数据](planning.md)。可用 Python 辅助生成。执行 `python3 /技能路径/scripts/build.py trip.json`，会在数据文件旁生成 index.html。只有标准库依赖。必填字段如下，以下为**格式**，请替换为实地查证的内容。不要复制示意值。
+将审过的 plan.json 复制为 UTF-8 的 trip.json，在原数据上补充网页字段。下方只展示网页层，正式构建同时需要 [路线数据](planning.md) 与同一目录下的 reservations.md、plan.json 和 route-review.md。重建时请保留这三份源文件。计划变更后重新审查，保持 plan.json 和 trip.json 里的路线、费用及行动依据一致。可用 Python 辅助生成。执行 `python3 /技能路径/scripts/build.py trip.json`，会在数据文件旁生成 index.html。只有标准库依赖。必填字段如下，以下为**格式**，请替换为实地查证的内容。不要复制示意值。
 
 ```json
 {

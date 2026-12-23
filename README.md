@@ -14,7 +14,7 @@
 2. 比较路线、主要体验、时间、交通和费用。可以先追问，选好后明确回复「确认这条路线，继续做详细计划」。
 3. 打开交付目录中的 index.html。点地图和日期定位每天的行程，点地名打开导航，展开当天详情看可选活动与备选路线。
 4. 点照片放大并查看出处。在「行程与预算」查看交通与集合、住宿、租车、门票与预约和预算明细。无关栏目会隐藏。在预算明细中录入报价，查看每日、全团和人均变化。报价和待办勾选只保存在当前浏览器。
-5. 变更日期、人数、住宿或路线时，把 trip.json 连同变动交给 Skill，请它重查受影响的交通、预订、预算和待办。
+5. 更新行程时，给 Skill 原目录与变更要求。保留 reservations.md、plan.json、route-review.md、trip.json、地图和照片，以便重查交通、预订、预算和待办。
 
 网页可直接打开。使用本地照片和 map.json 时，实景和底图随网页一起保存。导航、在线底图及外部照片需要网络。保留原始照片、底图和数据，以便后续修改。价格预留不代表供应商实际报价。临行前复核开放、班次和订单。不会自动订票、付款、取消或发布网页。
 
@@ -25,6 +25,7 @@
 ```sh
 python3 travel-planner/scripts/check_plan.py /path/to/plan.json
 python3 travel-planner/scripts/build.py /path/to/trip.json --check-delivery
+python3 -B evals/reproduce.py /path/to/test-trip
 python3 -B -m unittest discover -s evals
 ```
 
