@@ -42,6 +42,14 @@ class Route(unittest.TestCase):
         self.assertIn('高于下限 0 分钟',lines[-1])
         self.assertEqual(before,self.p)
 
+    def test_recurring_alerts_and_empty_days(self):
+        self.day.update(kind='rest', decisions=[['07:00','07:45','查看路况']])
+        self.day['blocks'][1][2]='rest'
+        self.p.update(end='2027-02-03',days=[self.day]*3)
+        lines=list(challenges(self.p,audit(self.p)[0]))
+        self.assertIn('3 次要求 07:00',str(lines))
+        self.assertIn('D2 整天没有游览',str(lines))
+
     def test_explicit_easy_day(self):
         self.day.update(kind='light')
         self.reject('非普通日')

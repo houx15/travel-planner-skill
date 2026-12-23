@@ -442,10 +442,16 @@ function budgetPage(){
 }
 function calculate(){
  const arr=amounts(),total=totals(arr),missing=arr.filter(x=>x[0]==null).length;
+ const openItems=t.costs.filter((x,i)=>arr[i][0]==null).map(x=>x[0]);
+ const balance=t.limit==null?null:Math.round((t.limit-total[1])*100)/100;
+ const allowance=balance==null?'':balance<0
+   ?(missing?'其余项目':'全程')+'按高值算，已超预算 '+cash(-balance)+' '+e(t.currency)+'。'
+   :missing?'其余项目按高值算，待核项目合计最多可用 '+cash(balance)+' '+e(t.currency)+'。这是购买上限，仍需查价。'
+   :'全程按高值算，预算还剩 '+cash(balance)+' '+e(t.currency)+'。';
  const values=daily(), lines=values.map((v,i)=>[fmt(i),...v.map(range),range(totals(v))+(v.some(x=>x[0]==null)?' *':'')]);
  const footer='<tfoot><tr>'+['合计',...arr.map(range),range(total)].map(x=>'<th>'+x+'</th>').join('')+'</tr></tfoot>';
  el('result').innerHTML=`<div class="budget-summary"><div><span>${missing?'已列金额小计':'全组合计'}</span><strong id="group-total">${range(total)}</strong></div><div><span>人均</span><strong id="per-person">${range(total.map(x=>x/t.people))}</strong></div></div>
- <p class="warn">${missing?'* 另有 '+missing+' 项未核价，未计入合计。':''}${t.limit!=null&&total[1]>t.limit?' 预算上限可能超出 '+cash(total[1]-t.limit)+' '+e(t.currency)+'。':''}</p>
+ <p class="warn" id="budget-balance" aria-live="polite">${missing?'* 另有 '+missing+' 项未核价，未计入合计。'+e(openItems.join('、'))+'。 ':''}${allowance}</p>
  ${rows(['日期',...labels.map(e),'当天合计'],lines,'prices',footer)}
  <div class="compact">${lines.map((r,i)=>`<details><summary>${r[0]}<strong>${r[r.length-1]}</strong></summary><dl>${labels.map((x,j)=>row(e(x),r[j+1])).join('')}</dl><a href="#d${i}">查看当日行程</a></details>`).join('')}</div>`;
 }

@@ -6,7 +6,7 @@ import sys
 import unittest
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'travel-planner/scripts'))
-from offline_map import region, select, paths, prepare
+from offline_map import region, select, paths, prepare, day_boxes, tile_keys
 
 
 class Offline(unittest.TestCase):
@@ -24,6 +24,17 @@ class Offline(unittest.TestCase):
             tiles.assert_called_once()
             with self.assertRaisesRegex(ValueError,'已有'):
                 prepare(src)
+
+    def test_long_route_shares_tiles(self):
+        days=[dict(spots=[['a',48+i*.25,1],['b',48+i*.25+.025,1.06]]) for i in range(20)]
+        whole=region(dict(days=days))
+        raw = [region(dict(days=[d])) for d in days]
+        self.assertGreater(len(tile_keys(whole).union(*map(tile_keys,raw))),120)
+        boxes = day_boxes(days,whole)
+        self.assertEqual(set(boxes),set(range(20)))
+        self.assertLessEqual(len(tile_keys(whole).union(*map(tile_keys,boxes.values()))),120)
+        self.assertTrue(all(b[0]>whole[0] for b in boxes.values()))
+        self.assertEqual(day_boxes(days[:1]*20,whole),dict.fromkeys(range(20),raw[0]))
 
     def test_zoom(self):
         def choose(d):

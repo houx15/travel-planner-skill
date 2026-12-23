@@ -128,13 +128,16 @@ def decode(tile, dx, dy, tile_size, output):
                 output[key].append(paths(obj[4],dx,dy,tile_size/(layer[5] or [4096])[0]))
 
 
-def region(t):
+TILE_LIMIT = 120
+
+
+def region(t, max_zoom=13):
     pts=t.get('bases',[])+[p for d in t['days'] for p in d['spots']]
     xs=[p[2] for p in pts]
     ys=[p[1] for p in pts]
     if max(xs)-min(xs)>180 or max(map(abs,ys))>84:
         raise ValueError('跨日界线或极地请改用分区地图')
-    for z in range(13,1,-1):
+    for z in range(max_zoom,1,-1):
         n=2**z
         x0,x1=[(v+180)*n/360 for v in (min(xs),max(xs))]
         y0,y1=[(180-merc(v))*n/360 for v in (max(ys),min(ys))]
@@ -144,6 +147,56 @@ def region(t):
         if (e-w)*(south-north)<=12:
             return z,w,north,e,south
     raise ValueError('请按地区分别准备底图')
+
+
+def tile_keys(box):
+    z,w,n,e,s=box
+    return {(z,x,y) for x in range(w,e) for y in range(n,s)}
+
+
+def day_boxes(days, whole, limit=TILE_LIMIT):
+    """Spend the existing tile allowance across dates before any downloads."""
+    options = {}
+    for i,day in enumerate(days):
+        boxes = []
+        z = 13
+        while z > whole[0]:
+            box = region(dict(days=[day]),z)
+            if box[0] <= whole[0]:
+                break
+            boxes.append(box)
+            z = box[0] - 1
+        if boxes:
+            options[i] = boxes + [whole]
+    selected = {i:boxes[0] for i,boxes in options.items()}
+    while True:
+        keys = tile_keys(whole)
+        for box in selected.values():
+            keys.update(tile_keys(box))
+        if len(keys) <= limit:
+            break
+        candidates = []
+        for i,box in selected.items():
+            if box == whole:
+                continue
+            others = tile_keys(whole)
+            for j,other in selected.items():
+                if j != i:
+                    others.update(tile_keys(other))
+            for small in options[i]:
+                if small[0] >= box[0]:
+                    continue
+                saved = len(keys) - len(others | tile_keys(small))
+                # Preserve local detail on all days ahead of extra zoom on one.
+                penalty = (options[i][0][0] - small[0])**2
+                if small == whole:
+                    penalty += 1000
+                candidates.append((saved/penalty, -penalty, i, small))
+        if not candidates:
+            raise ValueError('全程总览超过地图预算')
+        _,_,idx,replacement=max(candidates)
+        selected[idx] = replacement
+    return {i:box for i,box in selected.items() if box != whole}
 
 
 class Tiles:
@@ -158,7 +211,7 @@ class Tiles:
     def get(self,z,x,y):
         key=(z,x,y)
         if key not in self.cache:
-            if len(self.cache)>=120 or self.remaining<500_000:
+            if len(self.cache)>=TILE_LIMIT or self.remaining<500_000:
                 raise ValueError('已达小区域地图预算，余下地点仅显示标记')
             data=fetch(self.template.format(z=z,x=x,y=y),self.remaining)
             self.remaining-=len(data)
@@ -204,15 +257,12 @@ def prepare(src):
     layer=layer_for(whole,tiles)
     if whole[0]<12:
         layer['details']={}
-        for i,day in enumerate(trip['days']):
-            box=region(dict(days=[day]))
-            if box[0]<=whole[0]:
-                continue
+        for i,box in day_boxes(trip['days'],whole).items():
             try:
                 layer['details'][str(i)]=layer_for(box,tiles)
             except (OSError,ValueError) as err:
                 print(f'D{i+1} 无精细底图',err,file=sys.stderr)
-                break
+                continue
     target.write_text(json.dumps(layer,separators=(',',':')),encoding='utf-8')
     print(target, 'OpenFreeMap © OpenMapTiles · OpenStreetMap contributors ODbL',
           whole[0],len(tiles.cache),CAP-tiles.remaining,len(layer.get('details',{})))

@@ -152,13 +152,27 @@ async function test(browser,folder,width){
      assert.equal(await page.locator('.prices tbody tr').count(),n);
      await page.locator('#prices summary').click();
      const cost=page.locator('[data-cost="0"]');
+     async function verifyBalance(changed){
+       const quoted=trip.costs.map(([,lo,hi],i)=>changed&&i===0?12345:hi);
+       const msg=await page.locator('#budget-balance').innerText();
+       const missing=quoted.filter(x=>x==null).length;
+       if(missing)assert.ok(msg.includes(missing+' 项未核价'));
+       if(trip.limit!=null){
+         const left=Math.round((trip.limit-quoted.reduce((total,x)=>total+(x??0),0))*100)/100;
+         assert.ok(msg.includes(left<0?'超预算':missing?'最多可用':'预算还剩'),msg);
+         assert.ok(msg.replaceAll(',','').includes(String(Math.abs(left))+' '+trip.currency),msg);
+       }
+     }
+     await verifyBalance(false);
      await cost.fill('12345');
+     await verifyBalance(true);
      const changed=await page.locator('.budget-summary').innerText();
      assert.notEqual(changed,result.total);
      await page.reload({waitUntil:'domcontentloaded'});
      assert.equal(await page.locator('.budget-summary').innerText(),changed);
      await page.locator('#prices summary').click();await page.locator('#resetBudget').click();
      assert.equal(await page.locator('.budget-summary').innerText(),result.total);
+     await verifyBalance(false);
      result.quoteReload=true;
      if(width<750)await page.locator('.compact summary').first().click();
    }

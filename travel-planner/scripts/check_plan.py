@@ -173,6 +173,17 @@ def challenges(t, rows):
         shifted = driver[3] + 60
         count = sum((r[3]+(60 if r[0]==driver[0] else 0))>pace["maxDrive"] for r in rows)
         yield f'若 D{driver[0]} 堵一小时，驾驶 {shifted} 分钟，全程共 {count} 天超普通上限，允许 {pace["extendedDays"]} 天。查实际绕行或缩短车程的选择。'
+    for n,day in enumerate(t['days'],1):
+        for a,b,mode,start,end,note,ref in day['blocks']:
+            if re.search(r'刷卡|银行卡|进闸|售票|联票|通票|换票|补票|感应|取车|还车|租车|免票|预约制|contactless|tap (in|out|to)|pass\b|validator',note,re.I):
+                yield f'D{n} {a} {start} → {end} · {note} · 查两端站名或门店的例外、资格与附加费。若被拒，实际如何办理？'
+    repeats=Counter((a,b) for day in t['days'] for a,b,_ in day.get('decisions',[]))
+    for (a,b),count in repeats.items():
+        if count >= 3:
+            yield f'{count} 次要求 {a} 检查、{b} 行动。逐次核对真实截止，删掉不必要的重复提醒。'
+    for n,day in enumerate(t['days'],1):
+        if day['kind'] in ('rest','light') and not any(b[2]=='visit' for b in day['blocks']):
+            yield f'D{n} 整天没有游览。确认旅客想整天放空还是需要可以随时取消的轻松活动。'
     yield '只读现场行动，比较连续几个下午，找出可以互换地名的项目。下列余量只针对净体验目标。'
     for row,day in zip(rows,t["days"]):
         slack = row[2]-pace["minVisit"]
