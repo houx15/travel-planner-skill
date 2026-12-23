@@ -133,6 +133,12 @@ def build(src, strict=False):
             d['steps'] = [[a+'–'+b, start if start==end else start+' → '+end,
                            start, note] for a,b,mode,start,end,note,ref in d['blocks']]
             if strict:
+                visits = [b for b in d['blocks'] if b[2]=='visit']
+                pins = d.get('visitPins', [])
+                check(len(pins)==len(visits),f"D{row[0]} 请逐个核对游览段的地图落点 visitPins")
+                for pin, block in zip(pins,visits):
+                    check(type(pin) is int and 0<=pin<len(d['spots']),
+                          f"D{row[0]} {block[0]} 缺少可核对的游览地点，先保留草稿")
                 for a,b,mode,start,end,note,ref in d['blocks']:
                     if mode in ('drive','move') and start != end:
                         check(any(v[1:3]==[start,end] and (v[3]=='driving')==(mode=='drive')

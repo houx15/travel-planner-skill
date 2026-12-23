@@ -17,7 +17,7 @@ class Render(unittest.TestCase):
         ref = (ROOT / 'travel-planner/references/web.md').read_text()
         self.data = json.loads(re.search(r'```json\n(.*?)\n```', ref, re.S)[1])
         self.data['pace']=dict(minVisit=240,maxWalk=8,maxDrive=180,extendedDrive=240,extendedDays=2)
-        self.data['days'][0].update(kind='full',why='参观',walkKm=5,blocks=[
+        self.data['days'][0].update(kind='full',why='参观',walkKm=5,visitPins=[0],blocks=[
             ['09:00','09:30','move','A','B','公交','a'],
             ['09:30','13:30','visit','B','B','看展','a']])
         self.tmp = tempfile.TemporaryDirectory()
@@ -48,6 +48,11 @@ class Render(unittest.TestCase):
         html=(self.path.parent/'index.html').read_text()
         self.assertIn('09:30–13:30',html)
         self.assertNotIn('已删路线',html)
+        d['visitPins']=[]
+        self.path.write_text(json.dumps(self.data))
+        with self.assertRaisesRegex(ValueError,'visitPins'):
+            build.build(self.path,strict=True)
+        d['visitPins']=[0]
         d['blocks'][1][1]='10:20'
         self.path.write_text(json.dumps(self.data))
         with self.assertRaisesRegex(ValueError,'净体验仅 50'):

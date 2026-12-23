@@ -68,11 +68,13 @@ async function test(browser,folder,width){
    const day=trip.days[i];
    assert.equal(await article.locator('.mapkey [data-spot]').count(),day.spots.length);
    assert.equal(await article.locator('.stop').count(),(day.blocks||day.steps).length);
-   const links=await article.locator('.directions a').evaluateAll(xs=>xs.map(x=>x.href));
-   assert.deepEqual(links.map(x=>{
+   const links=await article.locator('.directions a,.step-nav a').evaluateAll(xs=>xs.map(x=>x.href));
+   const actual=links.map(x=>{
      const params=new URL(x).searchParams;
      return ['origin','destination','travelmode'].map(k=>params.get(k));
-   }),(day.legs||[]).map(x=>x.slice(1)));
+   });
+   const distinct=xs=>[...new Set(xs.map(x=>JSON.stringify(x)))].sort();
+   assert.deepEqual(distinct(actual),distinct((day.legs||[]).map(x=>x.slice(1))));
    await article.locator('.mapkey [data-spot]').last().click();
    await article.locator('.local .leaflet-popup').waitFor();
    await article.locator('.mapkey button').last().click();
@@ -83,7 +85,7 @@ async function test(browser,folder,width){
    if(await article.locator('img[alt]:not(.leaflet-tile)').evaluateAll(els=>els.some(x=>x.parentElement.tagName==='FIGURE'&&x.naturalWidth>0)))photos.push(i+1);
  }
  result.photos=photos;
- result.directions=trip.days.reduce((n,d)=>n+d.legs.length,0);
+ result.directions=trip.days.reduce((n,d)=>n+(d.legs||[]).length,0);
  result.imageFailures=trip.days.flatMap((d,i)=>{
    const failed=[];
    if(d.photo&&!photos.includes(i+1))failed.push('D'+(i+1)+' 主图');

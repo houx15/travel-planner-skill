@@ -120,13 +120,13 @@ nav.strip{flex-wrap:wrap;gap:0;overflow:visible;padding:5px 0}.strip a{text-alig
 .stop a{font-weight:650}.stop p{margin:4px 0 0;line-height:1.65}
 .detail{grid-template-columns:54fr 42fr;align-items:start}.local{position:sticky;top:85px}.local p{margin-top:8px;font-size:14px;color:var(--tone)}
 .detail .map{height:305px}.directions{border-block:1px solid var(--line);padding:10px 0;display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px}
-.local h3{font-size:15px;margin-top:12px}.source-list{margin:6px 0 18px}.source-list summary{color:var(--tone);font-size:14px}
+.step-nav{margin-top:6px;font-size:14px}.local h3{font-size:15px;margin-top:12px}.source-list{margin:6px 0 18px}.source-list summary{color:var(--tone);font-size:14px}
 .mapkey button{font:inherit;font-size:14px;border:0;background:none;cursor:pointer;color:var(--ink);padding:4px 10px 4px 0;text-decoration:underline;text-underline-offset:3px}
 .mapkey b{margin-right:3px}.stay-link{display:block;color:var(--tone);font-size:14px;margin-top:6px}
 .map .base-tag{font-size:12px;padding:2px 5px;line-height:1.35}.map .base-tag:before{display:none}
 @media(max-width:800px){
  .atlas,.detail{grid-template-columns:100%;gap:14px}.atlas .map{height:290px}
- .local{position:static}.strip a{flex-basis:14.28%}.gallery-title{display:grid;grid-template-columns:1fr auto;gap:6px}
+ .local{position:static;grid-row:1}.strip a{flex-basis:14.28%}.gallery-title{display:grid;grid-template-columns:1fr auto;gap:6px}
  .gallery-title h2{grid-row:2;grid-column:span 2}.gallery-title time{margin:0}.stop{grid-template-columns:68px 1fr;gap:9px}
  .detail .map{height:260px}.feature{grid-template-columns:110px 1fr}
  .stage{gap:7px}.pick h3{flex-wrap:wrap}.stage i{font-size:12px}
@@ -188,8 +188,16 @@ function guide(d,i){
  const steps=d.steps||d.spots.map(([name,,,desc],j)=>['第 '+(j+1)+' 站',name,name,desc]);
  const checks=(d.decisions||[]).map(([a,b,what])=>'<div class="hint"><b>'+e(a)+' 检查 · '+e(b)+' 前行动</b>'+e(what)+'</div>').join('');
  const stats=d.minutes?'<p><b>预计游览 '+d.minutes[0]+' 分钟</b> · 移动 '+(d.minutes[1]+d.minutes[2])+' 分钟 · 用餐与休息 '+(d.minutes[3]+d.minutes[5])+' 分钟 · 预留 '+d.minutes[4]+' 分钟</p><p>'+e(d.why)+'</p>':'';
- const list=steps.map(([when,name,place,note],j)=>`<div class="stop"><span>${e(when)}</span><div>${place?searchPlace(place,name):'<strong>'+e(name)+'</strong>'}<p>${e(note)} ${d.blocks?.[j]?.[6]?src(d.blocks[j][6],'依据'):''}</p></div></div>`).join('');
- const links=(d.legs||[]).map(v=>leg(...v)).join('');
+ const used=new Set();
+ const list=steps.map(([when,name,place,note],j)=>{
+  const block=d.blocks?.[j];
+  const k=block&&(block[2]==='move'||block[2]==='drive')?(d.legs||[]).findIndex(v=>v[1]===block[3]&&v[2]===block[4]&&(v[3]==='driving')===(block[2]==='drive')):-1;
+  if(k>=0)used.add(k);
+  const mode=k>=0?({walking:'步行',transit:'公共交通',driving:'开车',bicycling:'骑行'})[d.legs[k][3]]:'';
+  const go=k>=0?'<div class="step-nav">'+leg(mode+'导航 · '+d.legs[k][0],...d.legs[k].slice(1))+'</div>':'';
+  return `<div class="stop"><span>${e(when)}</span><div>${place?searchPlace(place,name):'<strong>'+e(name)+'</strong>'}<p>${e(note)} ${block?.[6]?src(block[6],'依据'):''}</p>${go}</div></div>`;
+ }).join('');
+ const links=(d.legs||[]).map((v,j)=>used.has(j)?'':leg(...v)).join('');
  return `${checks}${stats}${links?'<div class="directions"><b>分段导航</b>'+links+'</div>':''}<div class="detail"><div>${list}</div><div class="local">${mapBox('detail'+i)}<div class="mapkey">${d.spots.map((s,j)=>'<button type="button" data-spot="'+i+','+j+'"><b>'+(j+1)+'</b>'+e(d.labels?.[j]||s[0])+'</button>').join('')}</div><p>${e(d.mapNote||'地图标出主要地点。详细走法和当日路况请打开导航查看。')}</p></div></div>`;
 }
 const bases=t.bases||[];
