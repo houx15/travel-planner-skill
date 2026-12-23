@@ -130,7 +130,11 @@ async function test(browser,folder,width){
        await page.locator('.info-switch a.on[href="'+tab+'"]').waitFor();
        await checkWidth();
        for(const link of await page.locator('#book table a').evaluateAll(els=>els.map(x=>x.href)))links.add(link);
-       await page.screenshot({path:path.join(folder,width+'-'+tab.slice(1)+'.png')});
+       if(width<750) {
+         const spill=await page.locator('#book .scroller:not(.wide)').evaluateAll(els=>els.some(x=>x.scrollWidth>x.clientWidth+1));
+         if(spill)(result.hiddenDetails??=[]).push(tab);
+       }
+       await page.screenshot({path:path.join(folder,width+'-'+tab.slice(1)+'.png'),fullPage:true});
      }
      for(const [x,y,key] of trip.bookings){
        assert.ok(links.has(new URL(trip.sources[key][1]).href),'missing '+key);
@@ -169,6 +173,10 @@ async function test(browser,folder,width){
      const results=[];
      for(const width of [1366,390])results.push(await test(browser,folder,width));
      fs.writeFileSync(path.join(folder,'browser.json'),JSON.stringify(results,null,2));
+     if(results.some(x=>x.hiddenDetails?.length)){
+       console.error('手机有横向隐藏的条款，请核对 '+folder);
+       process.exitCode=1;
+     }
      if(results.some(x=>!x.localMap&&!x.baseTiles)){
        console.error('只有图钉，未加载地理底图 '+folder);
        process.exitCode=1;

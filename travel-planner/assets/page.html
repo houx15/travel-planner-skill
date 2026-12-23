@@ -74,7 +74,7 @@ figure{min-height:225px}article{padding:22px 0}dl div{grid-template-columns:64px
 .trips li{display:grid;grid-template-columns:80px minmax(140px,1fr) minmax(220px,1.5fr);gap:18px;border-top:1px solid var(--line);padding:13px 0}
 .trips{list-style:none;padding:0}.compact{display:none}
 #book ul:not(.trips){padding-left:20px}#book li{margin-bottom:8px}
-@media(max-width:750px){.info-switch{gap:16px;font-size:14px}.trips li{grid-template-columns:1fr;gap:4px}.field-row label{min-width:130px}.compact{display:block}.compact summary{border-bottom:1px solid var(--line);color:var(--ink)}.compact summary strong{float:right}.compact dl div{grid-template-columns:1fr auto}.wide{display:none}.sheet h2{font-size:22px}.budget-summary{gap:12px}.budget-summary strong{font-size:19px}#book .scroller .matrix:not(.prices){min-width:590px}header .wrap,header nav{gap:8px}}
+@media(max-width:750px){.info-switch{gap:16px;font-size:14px}.trips li{grid-template-columns:1fr;gap:4px}.field-row label{min-width:130px}.compact{display:block}.compact summary{border-bottom:1px solid var(--line);color:var(--ink)}.compact summary strong{float:right}.compact dl div{grid-template-columns:1fr auto}.wide{display:none}.sheet h2{font-size:22px}.budget-summary{gap:12px}.budget-summary strong{font-size:19px}header .wrap,header nav{gap:8px}}
 
 
 .gallery-title{display:flex;gap:20px;align-items:baseline;flex-wrap:wrap;margin-bottom:18px}
@@ -126,6 +126,12 @@ nav.strip{flex-wrap:wrap;gap:0;overflow:visible;padding:5px 0}.strip a{text-alig
 .map .base-tag{font-size:12px;padding:2px 5px;line-height:1.35}.map .base-tag:before{display:none}
 @media(max-width:800px){
  .atlas,.detail{grid-template-columns:100%;gap:14px}.atlas .map{height:290px}
+ #book .matrix:not(.prices),#book .matrix:not(.prices) tbody,#book .matrix:not(.prices) tr{display:block;width:100%;min-width:0}
+ #book .matrix:not(.prices) thead{display:none}
+ #book .matrix:not(.prices) td{display:block;overflow-wrap:anywhere;border:0;padding:6px 12px}
+ #book .matrix:not(.prices) td:first-child{background:var(--wash);font-weight:700;padding-block:10px}
+ #book .matrix:not(.prices) td:last-child{padding-bottom:14px}
+ #book .matrix:not(.prices) td:not(:first-child)::before{display:block;content:attr(data-col);font-size:13px;color:var(--tone);font-weight:650}
  .local{position:static;grid-row:1}.strip a{flex-basis:14.28%}.gallery-title{display:grid;grid-template-columns:1fr auto;gap:6px}
  .gallery-title h2{grid-row:2;grid-column:span 2}.gallery-title time{margin:0}.stop{grid-template-columns:68px 1fr;gap:9px}
  .detail .map{height:260px}.feature{grid-template-columns:110px 1fr}
@@ -266,7 +272,7 @@ function showMap(id,idx){
    const overview=idx==null&&days.length>1;
    (overview?[d.spots[d.focus||0]]:d.spots).forEach((s,j)=>{
     const num=overview?i+1:j+1;
-    const txt=overview&&days.length<=5?(d.mapLabel||d.stage):'';
+    const txt=overview&&days.length<=5?(d.mapLabel||d.stage):!overview?(d.labels?.[j]||''):'';
     stops.push({pt:[s[1],s[2]],num,txt,links:['<a href="#d'+i+'">'+fmt(i)+'</a> · '+nav(s)]});
    });
   });
@@ -336,7 +342,7 @@ const inf=t.info||{}, weights=inf.weights||t.costs.map(()=>days.map(()=>1)), lab
 const storageKey=JSON.stringify(['quote',t.title,t.start,t.end,t.people,t.costs,weights]);
 const cash=x=>money(Math.round(x*100)/100);
 const range=pair=>pair[0]==null?'待核价':pair[0]===pair[1]?cash(pair[0]):cash(pair[0])+' – '+cash(pair[1]);
-const rows=(columns,lines,kind='',foot='')=>`<div tabindex="0" class="scroller ${kind?'wide':''}"><table class="matrix ${kind}"><thead><tr>${columns.map(x=>'<th>'+x+'</th>').join('')}</tr></thead><tbody>${lines.map(line=>'<tr>'+line.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')}</tbody>${foot}</table></div>`;
+const rows=(columns,lines,kind='',foot='')=>`<div tabindex="0" class="scroller ${kind?'wide':''}"><table class="matrix ${kind}"><thead><tr>${columns.map(x=>'<th>'+x+'</th>').join('')}</tr></thead><tbody>${lines.map(line=>'<tr>'+line.map((x,i)=>'<td data-col="'+e(columns[i])+'">'+x+'</td>').join('')+'</tr>').join('')}</tbody>${foot}</table></div>`;
 const entries=indexes=>!indexes?.length?'':rows(['项目与链接','详情与下一步'],indexes.map(i=>{const [title,desc,k]=t.bookings[i];return [src(k,title),e(desc)]}));
 const panels=[['book',inf.air?'航班与集合':'交通与集合'],...(days.length>1?[['stays','住宿']]:[]),...(drive||inf.rental?.length?[['rental','租车']]:[]),['visits','门票与预约'],['budget','预算明细']];
 const costs=t.costs.map(([name,lo,hi])=>[lo,hi]);
@@ -363,7 +369,7 @@ function stayPage(){
    const per=ci!=null&&amounts()[ci]?.[0]!=null?range(totals(matrix.slice(begin,end).map(x=>x[ci])).map(x=>x/(end-begin)/t.people)):'待核价';
    return [`<small>${fmt(begin)} 入住 · ${fmt(end)} 退房 · ${end-begin} 晚</small>${ref?src(ref,place):e(place)}`,`<b>${per}</b><small>${t.people} 人分摊</small>`,e(room),e(amenities),e(cancel)];
  });
- return `<h2>住宿摘要</h2><p class="muted">${days.length-1} 晚 · ${t.people} 人 · ${e(t.currency)}。横向滑动查看完整表格，人均按预算或已录入金额计算。</p>${rows(['日期与位置','人均每晚','房型与床位','设施与交通','退订条件'],lines)}<h2>房源详情与退订条件</h2>${entries(inf.stay)||stretches.map(x=>'<p>'+e(x.key)+'</p>').join('')}`;
+ return `<h2>住宿摘要</h2><p class="muted">${days.length-1} 晚 · ${t.people} 人 · ${e(t.currency)}。人均按预算或已录入金额计算。</p>${rows(['日期与位置','人均每晚','房型与床位','设施与交通','退订条件'],lines)}<h2>房源详情与退订条件</h2>${entries(inf.stay)||stretches.map(x=>'<p>'+e(x.key)+'</p>').join('')}`;
 }
 function budgetPage(){
  return `<h2>预算参数</h2><div class="field-row"><label>同行人数<span>${t.people} 人</span></label><label>日期<span>${e(t.start)} – ${e(t.end)}</span></label><label>全组预算 · ${e(t.currency)}<span>${t.limit==null?'未设上限':cash(t.limit)}</span></label></div>
