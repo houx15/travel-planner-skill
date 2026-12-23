@@ -1,6 +1,6 @@
 """Find contradictions in a route draft. No claim about real-world feasibility."""
 from collections import Counter
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from urllib.parse import urlsplit
 import json
@@ -177,6 +177,8 @@ def challenges(t, rows):
         for a,b,mode,start,end,note,ref in day['blocks']:
             if re.search(r'刷卡|银行卡|进闸|售票|联票|通票|换票|补票|感应|取车|还车|租车|免票|预约制|contactless|tap (in|out|to)|pass\b|validator',note,re.I):
                 yield f'D{n} {a} {start} → {end} · {note} · 查两端站名或门店的例外、资格与附加费。若被拒，实际如何办理？'
+    if limit is not None and missing:
+        yield '未报价项目须先尝试其他供应商和当季适用价。用实际报价加油费、停车、税费等高值再算。余量能承受一次常见变化吗？'
     if driver[3]:
         yield ('如涉及租车，核对门店对本地客与到达旅客的要求。机场取车资格单独复核。用门店全页含付款细则查 deplaning、local renter、proof of travel。'
                '到达旅客与从城内前往的旅客各自怎样办？明确不接待时不要让旅客直接前往。')
@@ -197,6 +199,10 @@ def challenges(t, rows):
         for a,b,mode,start,end,note,_ in day['blocks']:
             if mode=='visit':
                 visits.append(f'{a} {minutes(b)-minutes(a)}分 '+note.replace(start,'…').replace(end,'…'))
+        if visits:
+            date_of_visit=date.fromisoformat(t['start'])+timedelta(days=row[0]-1)
+            venues=dict.fromkeys(b[3] for b in day['blocks'] if b[2]=='visit')
+            yield f'{date_of_visit} 活动日历：'+' / '.join(venues)+'。有包场、演出、赛事或清场吗？查对应日期，别只看常规营业时间。'
         yield f'D{row[0]} {label} · '+(' / '.join(visits) or '无游览')
 
 

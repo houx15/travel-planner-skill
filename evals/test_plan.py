@@ -29,6 +29,11 @@ class Route(unittest.TestCase):
         self.assertEqual(rows[0][2:8], (240,60,0,60,0,0))
         self.assertIn('240 分钟',str(notes))
 
+    def test_event_search_uses_dates_and_real_venues(self):
+        self.p.update(end='2027-02-02',days=[self.day,self.day])
+        checks=list(challenges(self.p,audit(self.p)[0]))
+        self.assertIn('2027-02-02 活动日历：湖',str(checks))
+
     def test_padding(self):
         self.day['blocks'][1][1] = self.day['blocks'][2][0] = '09:50'
         self.reject('净体验仅 50')
