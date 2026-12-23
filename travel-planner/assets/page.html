@@ -132,7 +132,7 @@ nav.strip{flex-wrap:wrap;gap:0;overflow:visible;padding:5px 0}.strip a{text-alig
  .stage{gap:7px}.pick h3{flex-wrap:wrap}.stage i{font-size:12px}
 }
 @media print{header,nav{display:none!important}article,.sheet{break-inside:avoid}}
-.map-warning{position:absolute;bottom:22px;left:8px;right:8px;background:#fff;padding:7px;z-index:700;color:#593e24}
+.map-warning{display:block;background:#fff;padding:7px;color:#593e24}
 </style></head>
 <body>
 <section id="fallback" class="wrap">@@FALLBACK@@</section>
@@ -245,10 +245,10 @@ function showMap(id,idx){
  layers.set(m,{local,net});
  net.on('tileerror',()=>{
   if(local&&online){online=false;swap()}
-  else if(!local&&!el(id).querySelector('.map-warning')){
-   const msg=document.createElement('small');msg.className='map-warning';
+  else if(!local&&!el('warning-'+id)){
+   const msg=document.createElement('small');msg.className='map-warning';msg.id='warning-'+id;
    msg.textContent='街道底图暂时无法载入，标记仅示相对位置。请联网打开分段导航。';
-   el(id).append(msg);
+   el(id).insertAdjacentElement('afterend',msg);
   }
  });
  (online?net:local).addTo(m);
@@ -315,7 +315,7 @@ function showMap(id,idx){
    L.popup().setLatLng(pts[j]).setContent(nav(days[idx].spots[j])).openOn(m);
   });
   const all=document.createElement('button');all.textContent='查看当天全程';all.onclick=()=>{m.closePopup();fit()};
-  el(id).nextElementSibling.append(all);
+  el(id).parentNode.querySelector('.mapkey').append(all);
  }
  if(id==='atlas'){el('fitMap').onclick=fit;el('switchMap').hidden=!baseURI;el('switchMap').onclick=()=>{online=!online;swap();fit()};}
 }
