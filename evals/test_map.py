@@ -1,12 +1,30 @@
 from pathlib import Path
+import json
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
 import sys
 import unittest
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'travel-planner/scripts'))
-from offline_map import region, select, paths
+from offline_map import region, select, paths, prepare
 
 
 class Offline(unittest.TestCase):
+    def test_daily_insets(self):
+        trip = dict(days=[dict(spots=[['a',38,5]]),dict(spots=[['b',41,8]])])
+        with TemporaryDirectory() as folder, patch('offline_map.Tiles') as tiles, \
+                patch('offline_map.layer_for',side_effect=lambda box,cache:dict(zoom=box[0])), \
+                patch('builtins.print'):
+            src = Path(folder)/'trip.json'
+            src.write_text(json.dumps(trip))
+            prepare(src)
+            result=json.loads(src.with_name('map.json').read_text())
+            self.assertLess(result['zoom'],12)
+            self.assertEqual(result['details'],{'0':{'zoom':13},'1':{'zoom':13}})
+            tiles.assert_called_once()
+            with self.assertRaisesRegex(ValueError,'已有'):
+                prepare(src)
+
     def test_zoom(self):
         def choose(d):
             z,w,n,e,s=region(dict(days=[dict(spots=[['a',38,5],['b',38+d,5+d]])]))

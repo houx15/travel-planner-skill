@@ -150,8 +150,36 @@ def verify_review(root,trip):
                 raise ValueError(f'D{n} {ref} 依据变化')
 
 
+def challenges(t, rows):
+    """Show where real-world evidence matters. Scenarios are not predictions."""
+    limit, pace = t['limit'], t['pace']
+    costs = t['costs']
+    if limit is not None:
+        missing = [name for name,lo,hi,_ in costs if hi is None]
+        balance = limit - sum(hi or 0 for _,_,hi,_ in costs)
+        if balance < 0:
+            yield f'已有估算取高值须省 {-balance:.2f} {t["currency"]}，另有 {len(missing)} 项缺价。请找可买到的替代组合。'
+        elif missing:
+            yield f'其余按高值，{"、".join(missing)} 合计最多 {balance:.2f} {t["currency"]}。这是采购上限，不能填作报价。'
+    driver = max(rows, key=lambda r:r[3])
+    if driver[3] and pace["maxDrive"] is not None:
+        shifted = driver[3] + 60
+        count = sum((r[3]+(60 if r[0]==driver[0] else 0))>pace["maxDrive"] for r in rows)
+        yield f'若 D{driver[0]} 堵一小时，驾驶 {shifted} 分钟，全程共 {count} 天超普通上限，允许 {pace["extendedDays"]} 天。查实际绕行或缩短车程的选择。'
+    yield '只读现场行动，比较连续几个下午，找出可以互换地名的项目。下列余量只针对净体验目标。'
+    for row,day in zip(rows,t["days"]):
+        slack = row[2]-pace["minVisit"]
+        label = f'高于下限 {slack} 分钟' if day["kind"]=="full" else day["kind"]
+        visits = []
+        for a,b,mode,start,end,note,_ in day['blocks']:
+            if mode=='visit':
+                visits.append(f'{a} {minutes(b)-minutes(a)}分 '+note.replace(start,'…').replace(end,'…'))
+        yield f'D{row[0]} {label} · '+(' / '.join(visits) or '无游览')
+
+
 def main(path):
-    rows, errors, review = audit(json.loads(Path(path).read_text(encoding='utf8')))
+    trip = json.loads(Path(path).read_text(encoding='utf8'))
+    rows, errors, review = audit(trip)
     print('日 类型 净体验 驾车 其他移动 餐 缓冲 休息 步行km')
     for row in rows:
         print(*row)
@@ -159,6 +187,9 @@ def main(path):
         print('需判断', item)
     for item in errors:
         print('需修正', item)
+    if not errors and '--challenge' in sys.argv[2:]:
+        for item in challenges(trip, rows):
+            print(item)
     print('仅检查数据中的矛盾。仍须核查真实路径、时长、相似体验、费用和营业条件。')
     return int(bool(errors))
 

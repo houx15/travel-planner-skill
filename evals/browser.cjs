@@ -83,6 +83,9 @@ async function test(browser,folder,width){
    await article.locator('.detail .pin').first().waitFor();
    if(process.env.REVIEW_ALL==='1'){
      await page.waitForTimeout(450);
+     const map=article.locator('.detail .map');
+     if(result.localMap)await map.locator('.leaflet-image-layer').evaluate(x=>x.decode());
+     await map.screenshot({path:path.join(folder,width+'-map-'+(i+1)+'.png')});
      await article.screenshot({path:path.join(folder,width+'-detail-'+(i+1)+'.png'),timeout:15000,style:'body>header{visibility:hidden!important}'});
    }
    assert.ok(await article.locator('.stop').count()>=1);

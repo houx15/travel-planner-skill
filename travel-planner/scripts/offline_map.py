@@ -145,19 +145,34 @@ def region(t):
     raise ValueError('请按地区分别准备底图')
 
 
-def prepare(src):
-    z,w,n,e,s=region(json.loads(src.read_text(encoding='utf-8')))
-    template=json.loads(unpack(fetch(BASE,2_000_000)))['tiles'][0]
-    if not template.startswith(BASE+'/'):
-        raise ValueError('Unexpected tile host')
+class Tiles:
+    def __init__(self):
+        template = json.loads(unpack(fetch(BASE,2_000_000)))['tiles'][0]
+        if not template.startswith(BASE+'/'):
+            raise ValueError('Unexpected tile host')
+        self.template = template
+        self.cache = {}
+        self.remaining = CAP
+
+    def get(self,z,x,y):
+        key=(z,x,y)
+        if key not in self.cache:
+            if len(self.cache)>=120 or self.remaining<500_000:
+                raise ValueError('已达小区域地图预算，余下地点仅显示标记')
+            data=fetch(self.template.format(z=z,x=x,y=y),self.remaining)
+            self.remaining-=len(data)
+            self.cache[key]=data
+        return unpack(self.cache[key])
+
+
+def layer_for(bounds,tiles):
+    z,w,n,e,s=bounds
+    template=tiles.template
     size=12000/(e-w)
     output=defaultdict(list)
-    remaining=CAP
     for x in range(w,e):
         for y in range(n,s):
-            data=fetch(template.format(z=z,x=x,y=y),remaining)
-            remaining-=len(data)
-            decode(unpack(data),(x-w)*size,(y-n)*size,size,output)
+            decode(tiles.get(z,x,y),(x-w)*size,(y-n)*size,size,output)
     if not output:
         raise ValueError('缺少地图数据')
     def lat(y):
@@ -170,12 +185,31 @@ def prepare(src):
                paths={k:''.join(v) for k,v in output.items()},
                provider='OpenFreeMap',source=template,zoom=z,
                asof=version[1] if version else str(date.today()))
+    return layer
+
+
+def prepare(src):
     target=src.with_name('map.json')
     if target.exists():
         raise ValueError('已有 map.json，请先保留旧版并改名')
+    trip=json.loads(src.read_text(encoding='utf-8'))
+    whole=region(trip)
+    tiles=Tiles()
+    layer=layer_for(whole,tiles)
+    if whole[0]<12:
+        layer['details']={}
+        for i,day in enumerate(trip['days']):
+            box=region(dict(days=[day]))
+            if box[0]<=whole[0]:
+                continue
+            try:
+                layer['details'][str(i)]=layer_for(box,tiles)
+            except (OSError,ValueError) as err:
+                print(f'D{i+1} 无精细底图',err,file=sys.stderr)
+                break
     target.write_text(json.dumps(layer,separators=(',',':')),encoding='utf-8')
     print(target, 'OpenFreeMap © OpenMapTiles · OpenStreetMap contributors ODbL',
-          z,(e-w)*(s-n),CAP-remaining,list(output))
+          whole[0],len(tiles.cache),CAP-tiles.remaining,len(layer.get('details',{})))
 
 
 if __name__=='__main__':

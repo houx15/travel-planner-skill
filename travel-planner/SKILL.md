@@ -43,6 +43,8 @@ description: Plan or revise real day trips and multi-day travel. Gather preferen
 
 **先完成路线稿并自审，最后才做网页。** 按 [路线审查](references/planning.md) 建 plan.json，执行 `python3 /技能路径/scripts/check_plan.py plan.json`。逐日模拟，再横向比较全程。单独把所有备选放到真正启用的日期查一次，互换要查两个方向。写 route-review.md，修正薄弱日后重跑。若用户只要路线，停在这里。制作网页时以同一份数据为基础，沿用日期、地点、时段、来源和预算。网页做得再完整也无法弥补空日、重复体验、不可执行的转场或瞒报超支。
 
+网页制作之前再运行 `python3 /技能路径/scripts/check_plan.py plan.json --challenge`。对照输出复核最可疑的游览时长、连续几天看似不同却做着同一件事的时段，以及堵车或缺价会改变的决定。在 route-review.md 写明用什么事实推翻或保留了原安排。把可执行的改动落实到路线，重新检查。遇到关键条件不成立，保留草稿并明确阻碍成行的具体问题。
+
 ## 交付检查
 
 - 官方信息查开放、时刻和票务，实际体验参考同期旅行记录。标明可追溯来源和查验时间。估算写明方法与范围，缺价单列，不能按零元计入。图片必须与地点对应。

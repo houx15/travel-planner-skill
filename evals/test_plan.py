@@ -5,7 +5,7 @@ import unittest
 from copy import deepcopy
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'travel-planner/scripts'))
-from check_plan import audit
+from check_plan import audit, challenges
 
 
 class Route(unittest.TestCase):
@@ -32,6 +32,15 @@ class Route(unittest.TestCase):
     def test_padding(self):
         self.day['blocks'][1][1] = self.day['blocks'][2][0] = '09:50'
         self.reject('净体验仅 50')
+
+    def test_pressures_are_not_quotes_or_changes_to_the_plan(self):
+        self.p['costs'].append(['车票',None,None,'未知'])
+        before=deepcopy(self.p)
+        lines=list(challenges(self.p,audit(self.p)[0]))
+        self.assertIn('合计最多 20.00 USD',lines[0])
+        self.assertIn('驾驶 120 分钟',lines[1])
+        self.assertIn('高于下限 0 分钟',lines[-1])
+        self.assertEqual(before,self.p)
 
     def test_explicit_easy_day(self):
         self.day.update(kind='light')

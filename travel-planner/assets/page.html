@@ -156,6 +156,10 @@ const e=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('
 const a=(url,label)=>`<a href="${e(url)}" target="_blank" rel="noopener noreferrer">${e(label)} ↗</a>`;
 const src=(k,label)=>a(t.sources[k][1],label||t.sources[k][0]);
 const nav=(s,short=false)=>a('https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(s[0]),short?s[0].split(/,\s/)[0]:s[0]);
+function popupSpot(d,s){
+ const target=!d.visitPins||d.visitPins.includes(d.spots.indexOf(s))||d.legs?.some(v=>v[1]===s[0]||v[2]===s[0]);
+ return target?nav(s):'<b>方位参考 · '+e(s[0])+'</b><br>'+e(s[3]);
+}
 const excerpt=value=>{
  if(!value||value.length<=72)return e(value||'');
  const line=value.slice(0,72), end=Math.max(line.lastIndexOf('。'),line.lastIndexOf('，'),line.lastIndexOf('、'));
@@ -231,12 +235,13 @@ document.querySelectorAll('[data-image]').forEach(btn=>{
  function fail(){btn.closest('.feature').classList.add('noimage');btn.remove()}
  if(img.complete&&!img.naturalWidth)fail();else img.addEventListener('error',fail);
 });
-const fired=new Map(), localBounds=@@BOUNDS@@;
+const fired=new Map(), localBounds=@@BOUNDS@@, localZoom=@@ZOOM@@, insets=@@DETAILS@@;
 const baseSVG=document.querySelector('#fallback svg');
 const baseURI=baseSVG?URL.createObjectURL(new Blob([baseSVG.outerHTML],{type:'image/svg+xml'})):null;
 let online=!baseURI;const layers=new Map();
 function swap(){
- for(const [map,{local,net}] of layers){
+ for(const [map,{local,net,cap}] of layers){
+   map.setMaxZoom(online?19:cap);
    if(online){net.addTo(map);if(local)map.removeLayer(local)}
    else if(local){map.removeLayer(net);local.addTo(map)}
  }
@@ -248,8 +253,17 @@ function showMap(id,idx){
  const attrib='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · ODbL';
  const net=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:attrib});
  const credits=baseSVG?.dataset.provider==='openfreemap'?'<a href="https://openfreemap.org/">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/">OpenMapTiles</a> · '+attrib:attrib;
- const local=baseURI?L.imageOverlay(baseURI,localBounds,{attribution:credits,alt:'内置地图'}):null;
- layers.set(m,{local,net});
+ const inset=insets[idx],level=inset?.[2]??localZoom;
+ const cap=level==null?19:Math.min(19,level+3);
+ const uri=inset?URL.createObjectURL(new Blob([inset[0]],{type:'image/svg+xml'})):baseURI;
+ const local=uri?L.imageOverlay(uri,inset?.[1]??localBounds,{attribution:credits,alt:'内置地图'}):null;
+ if(!online)m.setMaxZoom(cap);
+ if(level!=null&&level<11&&idx!=null){
+   const notice=document.createElement('small');
+   notice.textContent='本段离线地图仅供辨认区域，精确入口和海岸线请切换在线地图核对。';
+   el(id).insertAdjacentElement('afterend',notice);
+ }
+ layers.set(m,{local,net,cap});
  net.on('tileerror',()=>{
   if(local&&online){online=false;swap()}
   else if(!local&&!el('warning-'+id)){
@@ -273,7 +287,7 @@ function showMap(id,idx){
    (overview?[d.spots[d.focus||0]]:d.spots).forEach((s,j)=>{
     const num=overview?i+1:j+1;
     const txt=overview&&days.length<=5?(d.mapLabel||d.stage):!overview?(d.labels?.[j]||''):'';
-    stops.push({pt:[s[1],s[2]],num,txt,links:['<a href="#d'+i+'">'+fmt(i)+'</a> · '+nav(s)]});
+    stops.push({pt:[s[1],s[2]],num,txt,links:['<a href="#d'+i+'">'+fmt(i)+'</a> · '+popupSpot(d,s)]});
    });
   });
  }
@@ -319,7 +333,7 @@ function showMap(id,idx){
   const buttons=el('d'+idx).querySelectorAll('[data-spot]');
   buttons.forEach((btn,j)=>btn.onclick=()=>{
    m.setView(pts[j],16,{animate:false});
-   L.popup().setLatLng(pts[j]).setContent(nav(days[idx].spots[j])).openOn(m);
+   L.popup().setLatLng(pts[j]).setContent(popupSpot(days[idx],days[idx].spots[j])).openOn(m);
   });
   const all=document.createElement('button');all.textContent='查看当天全程';all.onclick=()=>{m.closePopup();fit()};
   el(id).parentNode.querySelector('.mapkey').append(all);

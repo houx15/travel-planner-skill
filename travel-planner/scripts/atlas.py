@@ -12,6 +12,10 @@ def merc(lat):
 def backdrop(path):
     if not path.exists():return ''
     m=json.loads(path.read_text(encoding='utf8'))
+    return draw(m)
+
+
+def draw(m):
     w,h=m['width'],m['height']
     free=m.get('provider')=='OpenFreeMap'
     rule="nonzero" if free else "evenodd"

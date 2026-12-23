@@ -6,7 +6,7 @@ import base64
 import json
 import math
 import sys
-from atlas import backdrop, fallback
+from atlas import backdrop, fallback, draw
 from check_plan import audit, verify_review
 from traces import validate_traces
 
@@ -164,7 +164,26 @@ def build(src, strict=False):
     html = (ASSETS / 'page.html').read_text(encoding='utf-8')
     for key in ('leaflet.css','leaflet.js','leaflet-LICENSE'):
         html = html.replace('@@'+key+'@@', (ASSETS / key).read_text(encoding='utf-8'))
-    base = backdrop(src.resolve().parent / 'map.json')
+    map_path = src.resolve().parent / 'map.json'
+    base = backdrop(map_path)
+    details = {}
+    base_zoom = None
+    if base:
+        layers = json.loads(map_path.read_text(encoding='utf8'))
+        base_zoom = layers.get('zoom')
+        if base_zoom is not None:
+            check(type(base_zoom) is int and 0<=base_zoom<=20, '底图层级错误')
+        for index,layer in layers.get('details',{}).items():
+            i = int(index)
+            check(0<=i<len(t['days']), '多余的每日底图')
+            svg,(south,west,north,east),_=draw(layer)
+            check(-86<south<north<86 and -181<west<east<181, '日图范围错误')
+            resolution=layer['zoom']
+            check(type(resolution) is int and 0<=resolution<=20,'日图层级错误')
+            for name,lat,lon,*_ in t['days'][i]['spots']:
+                check(south<=lat<=north and west<=lon<=east, f'D{i+1} {name} 超出日图')
+            details[i]=[svg,[[south,west],[north,east]],resolution]
+    html=html.replace('@@DETAILS@@',json.dumps(details,allow_nan=False).replace('<',r'\u003c')).replace('@@ZOOM@@',json.dumps(base_zoom))
     if base:
         s,w,n,e = base[1]
         check(-86<s<n<86 and -181<w<e<181, '底图坐标错误')
