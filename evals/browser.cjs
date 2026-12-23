@@ -52,8 +52,13 @@ async function test(browser,folder,width){
    }finally{await cold.close()}
  }
  const marker=page.locator('#atlas .pin').last();
+ const expands=await marker.getAttribute('data-expand');
+ const count=await page.locator('#atlas .pin').count();
  await marker.evaluate(x=>x.click());
- await page.locator('#atlas .leaflet-popup').first().waitFor();
+ if(expands){
+   await page.waitForFunction(n=>document.querySelectorAll('#atlas .pin').length>n,count);
+   await page.locator('#fitMap').click();
+ }else await page.locator('#atlas .leaflet-popup').first().waitFor();
  await page.keyboard.press('Escape');
  const amount=await page.locator('.strip a').count();
  assert.equal(amount,n);

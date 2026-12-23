@@ -1,6 +1,11 @@
 <!doctype html><html lang="zh-Hans"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>旅行手册</title>
-<style>@@leaflet.css@@</style>
+<style>@@leaflet.css@@
+.plan-switch{display:flex;align-items:center;flex-wrap:wrap;gap:.6rem 1rem;margin:1.15rem 0;padding:.85rem 0;border-bottom:1px solid #d5dedb}
+.plan-switch select{max-width:100%;padding:.48rem .7rem;font:inherit;color:inherit;background:#fff;border-radius:5px;border:1px solid #869b95}
+.plan-switch small{flex:1 0 220px;line-height:1.65;font-size:.92rem}
+@media(max-width:600px){.plan-switch select,.plan-switch small{width:100%;flex:auto}}
+</style>
 <style>
 :root{--ink:#173c3e;--tone:#536866;--line:#d6e0da;--accent:#a14423;--wash:#eff4ed;--paper:#fffefa}
 *{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.75 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;overflow-wrap:anywhere}
@@ -18,6 +23,7 @@ small,.muted,footer{color:var(--tone);font-size:14px}.eyebrow,time{color:var(--a
 nav.strip{justify-content:start;overflow:auto;border-block:1px solid var(--ink);gap:6px;padding:6px 0}
 .strip a,.pills a{white-space:nowrap;display:inline-block;padding:8px 13px;background:var(--wash);border-radius:3px}
 .strip a:hover,.strip a.on{background:var(--ink);color:white}
+main>section{scroll-margin-top:76px}
 article{padding:32px 0;border-bottom:1px solid var(--line);scroll-margin-top:70px}
 .spread{grid-template-columns:43fr 53fr;margin:18px 0 0;align-items:stretch}
 figure{margin:0;position:relative;min-height:310px;overflow:hidden;background:var(--wash);border-radius:4px}
@@ -145,6 +151,7 @@ nav.strip{flex-wrap:wrap;gap:0;overflow:visible;padding:5px 0}.strip a{text-alig
 <header><div class="wrap"><a class="brand" href="#route"><svg width="39" height="34" viewBox="0 0 42 36" aria-hidden="true"><circle cx="27" cy="12" r="9" fill="#e39853"/><path d="M2 26 15 7l8 13 5-7 12 13ZM4 31h34" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" fill="#fffefa"/></svg>旅行手册</a><nav><a href="#route">路线</a><a href="#book">行程与预算</a><a href="#todo">待办</a></nav></div></header>
 <dialog id="photo"><form method="dialog"><b id="photo-title"></b><button aria-label="关闭照片">×</button></form><img id="enlarged" referrerpolicy="no-referrer" alt=""><div id="photo-note"></div></dialog><main class="wrap"><section id="route"></section><section id="book" class="sheet" hidden></section><section id="todo" class="sheet" hidden></section></main>
 <footer><div class="wrap" id="foot"></div></footer>
+<script type="application/json" id="alternatives">@@OPTIONS@@</script>
 <script type="application/json" id="data">@@TRIP@@</script>
 <!-- @@leaflet-LICENSE@@ -->
 <script>
@@ -153,6 +160,28 @@ nav.strip{flex-wrap:wrap;gap:0;overflow:visible;padding:5px 0}.strip a{text-alig
 <script>
 const t=JSON.parse(document.querySelector('#data').textContent), days=t.days, el=id=>document.getElementById(id);
 const e=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const options=JSON.parse(el('alternatives').textContent);
+const selected=Number(new URL(location.href).searchParams.get('option'));
+const choice=options[selected-1];
+if(choice){
+ const {days:changes,...fields}=choice[2];
+ Object.assign(t,fields);
+ for(const [index,patch] of Object.entries(changes))Object.assign(days[index],patch);
+}
+function optionPicker(){
+ if(!options.length)return '';
+ const names=[t.primaryLabel||'原定方案',...options.map(o=>o[0])];
+ return '<div class="plan-switch"><b>行程方案</b><select aria-label="行程方案" data-option>'+
+  names.map((title,i)=>'<option value="'+i+'"'+(i===selected?' selected':'')+'>'+e(title)+'</option>').join('')+
+  '</select><small>'+e(choice?choice[1]:t.primaryNote||'切换方案会同时更新路线与预算，各方案分别保留报价。')+'</small></div>';
+}
+document.addEventListener('change',ev=>{
+ if(!ev.target.matches('[data-option]'))return;
+ const url=new URL(location.href);
+ if(ev.target.value==='0')url.searchParams.delete('option');
+ else url.searchParams.set('option',ev.target.value);
+ location.assign(url.href);
+});
 const a=(url,label)=>`<a href="${e(url)}" target="_blank" rel="noopener noreferrer">${e(label)} ↗</a>`;
 const src=(k,label)=>a(t.sources[k][1],label||t.sources[k][0]);
 const nav=(s,short=false)=>a('https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(s[0]),short?s[0].split(/,\s/)[0]:s[0]);
@@ -212,10 +241,10 @@ function guide(d,i){
 }
 const bases=t.bases||[];
 document.title=t.title;
-el('route').innerHTML=`<div class="atlas"><div><p class="eyebrow">${dates}</p><h1>${e(t.title)}</h1><p>${e(t.intro)}</p>
+el('route').innerHTML=optionPicker()+`<div class="atlas"><div><p class="eyebrow">${dates}</p><h1>${e(t.title)}</h1><p>${e(t.intro)}</p>
 ${sections.map((i,j)=>{const last=sections[j+1]||days.length;return `<a class="stage" href="#d${i}"><span>${fmt(i)}${last>i+1?'–'+(date(i).getUTCMonth()===date(last-1).getUTCMonth()?date(last-1).getUTCDate():fmt(last-1)):''}</span><b>${e(days[i].stage)}</b><i>${e(days[i].stageNote||'')}</i></a>`}).join('')}
 ${drive?`<small>预计自驾合计 ${Math.floor(drive/60)} 小时 ${drive%60} 分钟</small>`:''}</div>
-<div>${mapBox('atlas')}<div class="mapbar"><button id="fitMap">查看全程</button><button id="switchMap" hidden>切换在线地图</button><small>${bases.length?'按顺序标出各段地点。点标记查看各日。':'点标记查看地点和当日安排。'}</small></div></div></div>
+<div>${mapBox('atlas')}<div class="mapbar"><button id="fitMap">查看全程</button><button id="switchMap" hidden>切换在线地图</button><small>${bases.length?'按顺序标出各段地点。点标记查看各日。':'点带 + 的标记放大，点单站查看安排。'}</small></div></div></div>
 ${t.priority?'<div class="prep"><a href="'+(t.priorityPage==='#stays'?'#stays':'#book')+'">出发前先确认 →</a>'+e(t.priority)+'</div>':''}
 <nav class="strip" aria-label="按日期跳转">${days.map((_,i)=>`<a href="#d${i}">${fmt(i)}</a>`).join('')}</nav>
 ${days.map((d,i)=>`<article id="d${i}"><div class="gallery-title"><time>${date(i).getUTCMonth()+1} 月 ${date(i).getUTCDate()} 日　周${'日一二三四五六'[date(i).getUTCDay()]}</time><h2>${e(d.title)}</h2></div>
@@ -250,7 +279,7 @@ function swap(){
 function showMap(id,idx){
  if(fired.has(id)){fired.get(id).invalidateSize();return}
  const m=L.map(el(id),{scrollWheelZoom:false,zoomSnap:.25,attributionControl:true});fired.set(id,m);
- const attrib='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · ODbL';
+ const attrib='<a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener">纠错</a> · &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · ODbL';
  const net=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:attrib});
  const credits=baseSVG?.dataset.provider==='openfreemap'?'<a href="https://openfreemap.org/">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/">OpenMapTiles</a> · '+attrib:attrib;
  const inset=insets[idx],level=inset?.[2]??localZoom;
@@ -286,7 +315,7 @@ function showMap(id,idx){
    const overview=idx==null&&days.length>1;
    (overview?[d.spots[d.focus||0]]:d.spots).forEach((s,j)=>{
     const num=overview?i+1:j+1;
-    const txt=overview&&days.length<=5?(d.mapLabel||d.stage):!overview?(d.labels?.[j]||''):'';
+    const txt=overview&&days.length<=5?(d.mapLabel||d.stage):!overview?(d.labels?.[j]||s[0].split(',')[0].slice(0,14)):'';
     stops.push({pt:[s[1],s[2]],num,txt,links:['<a href="#d'+i+'">'+fmt(i)+'</a> · '+popupSpot(d,s)]});
    });
   });
@@ -309,21 +338,40 @@ function showMap(id,idx){
   for(const s of stops){
    const pos=m.latLngToContainerPoint(s.pt);
    const found=clusters.find(c=>c.pos.distanceTo(pos)<32);
-   if(found){found.links.push(...s.links);found.numbers.push(s.num);if(s.txt)found.names.push(s.txt)}
-   else clusters.push({...s,links:[...s.links],numbers:[s.num],names:s.txt?[s.txt]:[],pos});
+   if(found){found.members.push(s.pt);found.links.push(...s.links);found.numbers.push(s.num);if(s.txt)found.names.push(s.txt)}
+   else clusters.push({...s,members:[s.pt],links:[...s.links],numbers:[s.num],names:s.txt?[s.txt]:[],pos});
+  }
+  const weights=new Map();
+  if(idx!=null){
+   const day=days[idx];
+   const mins=t=>Number(t.slice(0,2))*60+Number(t.slice(3));
+   (day.blocks||[]).filter(b=>b[2]==='visit').forEach(([a,b],k)=>{
+    const n=day.visitPins?.[k]+1;
+    weights.set(n,(weights.get(n)||0)+mins(b)-mins(a));
+   });
   }
   const occupied=clusters.map(({pos})=>[pos.x-15,pos.y-15,pos.x+15,pos.y+15]);
   const size=m.getSize();
-  for(const {pt,pos,links,numbers,names} of clusters){
-   const code=numbers.length>1?numbers[0]+'+':numbers[0];
+  for(const {pt,pos,links,numbers,names,members} of clusters){
+   const zoomGroup=members.length>1&&m.getZoom()<m.getMaxZoom()&&members.some(p=>m.distance(pt,p)>15);
+   const representative=numbers.reduce((a,b)=>(weights.get(b)||0)>(weights.get(a)||0)?b:a);
+   const code=numbers.length>1?representative+'+':numbers[0];
    const icon=L.divIcon({className:'pin',html:'<b>'+code+'</b>',iconSize:[30,30]});
-   const pin=L.marker(pt,{icon,title:names.join('、')||numbers.join('、')}).addTo(pins).bindPopup(links.join('<br>'));
+   const pin=L.marker(pt,{icon,title:names.join('、')||numbers.join('、')}).addTo(pins);
+   if(zoomGroup){
+    pin.getElement().setAttribute('data-expand','true');
+    pin.on('click',()=>m.fitBounds(members,{paddingTopLeft:[60,44],paddingBottomRight:[38,76],maxZoom:m.getMaxZoom(),animate:false}));
+   }else pin.bindPopup(links.join('<br>'),{maxHeight:165});
    if(names.length){
-    const txt=names.join(' / '),w=txt.length*13+12;
+    const first=names[0].slice(0,8);
+    const main=idx==null?first:days[idx].labels?.[representative-1]||first;
+    labels:for(const txt of new Set([names.join(' / '),main.slice(0,8)+(names.length>1?' 等'+members.length+'处':'')])) {
+    const w=txt.length*13+12;
     for(const [dir,l,y] of [['right',pos.x+18,pos.y-11],['left',pos.x-18-w,pos.y-11],['top',pos.x-w/2,pos.y-42],['bottom',pos.x-w/2,pos.y+19]]){
      if(l<0||l+w>size.x||y<0||y+23>size.y||occupied.some(([a,b,c,d])=>a<l+w&&c>l&&b<y+23&&d>y))continue;
      occupied.push([l,y,l+w,y+23]);
-     pin.bindTooltip(e(txt),{permanent:true,className:'base-tag',direction:dir,offset:dir==='right'?[12,0]:dir==='left'?[-12,0]:[0,dir==='top'?-13:13],opacity:1});break
+     pin.bindTooltip(e(txt),{permanent:true,className:'base-tag',direction:dir,offset:dir==='right'?[12,0]:dir==='left'?[-12,0]:[0,dir==='top'?-13:13],opacity:1});break labels
+    }
     }
    }
   }
@@ -353,7 +401,7 @@ days.forEach((d,i)=>{
 const money=x=>x.toLocaleString('zh-CN',{maximumFractionDigits:2});
 const span=(lo,hi)=>lo==null?'待核价':money(lo)+(hi!==lo?' – '+money(hi):'');
 const inf=t.info||{}, weights=inf.weights||t.costs.map(()=>days.map(()=>1)), labels=inf.labels||t.costs.map(r=>r[0]);
-const storageKey=JSON.stringify(['quote',t.title,t.start,t.end,t.people,t.costs,weights]);
+const storageKey=JSON.stringify(['quote',t.title,t.start,t.end,t.people,t.costs,weights,choice?.[0]||'']);
 const cash=x=>money(Math.round(x*100)/100);
 const range=pair=>pair[0]==null?'待核价':pair[0]===pair[1]?cash(pair[0]):cash(pair[0])+' – '+cash(pair[1]);
 const rows=(columns,lines,kind='',foot='')=>`<div tabindex="0" class="scroller ${kind?'wide':''}"><table class="matrix ${kind}"><thead><tr>${columns.map(x=>'<th>'+x+'</th>').join('')}</tr></thead><tbody>${lines.map(line=>'<tr>'+line.map((x,i)=>'<td data-col="'+e(columns[i])+'">'+x+'</td>').join('')+'</tr>').join('')}</tbody>${foot}</table></div>`;
@@ -411,8 +459,8 @@ function showInfo(page){
  if(page==='stays')body=stayPage();
  if(page==='rental')body='<h2>租车与还车</h2>'+entries(inf.rental)+(inf.rental?.length?'':'<p>没有已核实的租车报价。</p>');
  if(page==='visits')body='<h2>门票与预约</h2>'+entries(inf.passes||t.bookings.map((x,i)=>i));
- if(page==='budget')body=budgetPage();
- el('book').innerHTML=`<nav class="info-switch" aria-label="行程与预算">${panels.map(([id,name])=>`<a href="#${id}" class="${page===id?'on':''}">${name}</a>`).join('')}</nav>${body}<details><summary>资料来源 · ${e(t.checked)} 核查</summary>${Object.keys(t.sources).map(k=>'<p>'+src(k)+'</p>').join('')}</details>`;
+ if(page==='budget')body='<h1>预算明细</h1>'+budgetPage();
+ el('book').innerHTML=`<nav class="info-switch" aria-label="行程与预算">${panels.map(([id,name])=>`<a href="#${id}" class="${page===id?'on':''}">${name}</a>`).join('')}</nav>${optionPicker()}${body}<details><summary>资料来源 · ${e(t.checked)} 核查</summary>${Object.keys(t.sources).map(k=>'<p>'+src(k)+'</p>').join('')}</details>`;
  if(page==='budget'){
    calculate();
    el('prices').oninput=event=>{
@@ -425,9 +473,9 @@ function showInfo(page){
  }
 }
 
-el('todo').innerHTML=`<p class="eyebrow">${dates}</p><h1>行前待办</h1><p id="save">勾选记录保存在当前浏览器。更换设备不会自动同步。</p>${t.tasks.map((v,i)=>`<label><input type="checkbox" value="${i}"><span>${e(v)}</span></label>`).join('')}`;
+el('todo').innerHTML=optionPicker()+`<p class="eyebrow">${dates}</p><h1>行前待办</h1><p id="save">勾选记录保存在当前浏览器。更换设备不会自动同步。</p>${t.tasks.map((v,i)=>`<label><input type="checkbox" value="${i}"><span>${e(v)}</span></label>`).join('')}`;
 for(const box of el('todo').querySelectorAll('input')){
- const key=JSON.stringify([t.title,t.start,t.end,t.tasks[box.value]]);
+ const key=JSON.stringify([t.title,t.start,t.end,choice?.[0]||'',t.tasks[box.value]]);
  function save(init){try{if(init)box.checked=localStorage.getItem(key)==='1';else localStorage.setItem(key,box.checked?'1':'0')}catch{el('save').textContent='当前浏览器不允许保存，仅本次打开有效。'}}
  save(true);box.onchange=()=>save(false);
 }
@@ -443,5 +491,6 @@ function change(){
  if(item)item.scrollIntoView();else scrollTo(0,0);
 }
 document.querySelectorAll('[data-back]').forEach(a=>a.onclick=()=>{el('info'+a.dataset.back).open=false;el('d'+a.dataset.back).scrollIntoView()});
+addEventListener('pageshow',()=>document.querySelectorAll('[data-option]').forEach(p=>p.value=choice?String(selected):'0'));
 addEventListener('hashchange',change);change();
 </script></body></html>

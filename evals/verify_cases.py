@@ -41,7 +41,9 @@ def review(folder, key, dates, n, people, limit, currency, browser=True):
             for pick in d.get('picks',[]):
                 if pick[4] and not pick[4].startswith('https:'):
                     pick[4]='[local image]'
-    require(data==t,'HTML inconsistent with trip.json')
+    # Alternate changes are compiled separately. Test their actual selection with options.cjs.
+    expected={k:v for k,v in t.items() if k!='variants'}
+    require(data==expected,'HTML inconsistent with trip.json')
     hi=round(sum(item[2] for item in t['costs'] if item[2] is not None),2)
     if key=='philly':
         require(not any(d.get('stay') for d in days), 'unexpected overnight')

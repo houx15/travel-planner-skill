@@ -8,6 +8,7 @@ import math
 import re
 import sys
 import unicodedata
+from options import choices
 
 
 def minutes(s):
@@ -130,12 +131,18 @@ def audit(t):
     return rows, errors, review
 
 
-def verify_review(root,trip):
+def verify_review(root,trip,option=None):
     for name in ('reservations.md','plan.json','route-review.md'):
         f = root/name
         if not f.is_file() or not f.read_text(encoding='utf8').strip():
             raise ValueError('正式构建前先完成 '+name)
     plan=json.loads((root/'plan.json').read_text(encoding='utf8'))
+    variants={name:v for name,_,v in choices(plan)}
+    if option is None:
+        if list(variants)!=[v['label'].strip() for v in trip.get('variants',[])]:
+            raise ValueError('网页方案与审阅稿不一致')
+    else:
+        plan=variants[option]
     for name in ('start','end','people','pace','costs','currency','limit'):
         if trip[name]!=plan[name]:
             raise ValueError(f'路线与网页的 {name} 不一致')
@@ -190,6 +197,18 @@ def main(path):
     if not errors and '--challenge' in sys.argv[2:]:
         for item in challenges(trip, rows):
             print(item)
+    for label,when,alt in choices(trip):
+        print('改选',label,when)
+        alt_rows,fail,notes=audit(alt)
+        for row in alt_rows:
+            if row not in rows:
+                print(*row)
+        for issue in notes+fail:
+            print(label,issue)
+        errors.extend(fail)
+        if not fail and '--challenge' in sys.argv[2:]:
+            for issue in challenges(alt,alt_rows):
+                print(label,issue)
     print('仅检查数据中的矛盾。仍须核查真实路径、时长、相似体验、费用和营业条件。')
     return int(bool(errors))
 

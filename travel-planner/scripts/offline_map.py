@@ -3,6 +3,7 @@ Only decodes the MVT line/polygon fields used by the renderer.
 https://github.com/mapbox/vector-tile-spec/blob/master/2.1/README.md
 """
 from collections import defaultdict
+from options import choices
 from datetime import date
 from pathlib import Path
 from urllib.request import Request, urlopen
@@ -193,6 +194,11 @@ def prepare(src):
     if target.exists():
         raise ValueError('已有 map.json，请先保留旧版并改名')
     trip=json.loads(src.read_text(encoding='utf-8'))
+    alternatives=list(choices(trip))
+    for _,_,alt in alternatives:
+        trip.setdefault('bases',[]).extend(alt.get('bases',[]))
+        for day,other in zip(trip['days'],alt['days']):
+            day['spots'].extend(other['spots'])
     whole=region(trip)
     tiles=Tiles()
     layer=layer_for(whole,tiles)

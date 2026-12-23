@@ -8,6 +8,7 @@ import math
 import sys
 from atlas import backdrop, fallback, draw
 from check_plan import audit, verify_review
+from options import choices, differences
 from traces import validate_traces
 
 ASSETS = Path(__file__).resolve().parents[1] / 'assets'
@@ -116,8 +117,7 @@ def validate(t, folder):
             check(all(x>0 for x in weights[start:stop]) and weights[-1]==0,f'房费必须只计在入住夜 {name}')
 
 
-def build(src, strict=False):
-    t = json.loads(src.read_text(encoding='utf-8'))
+def prepare(t, src, strict, option=None):
     if strict:
         check('info' in t, '请按 references/web.md 补全行程与预算分栏 info')
     if strict and 'pace' not in t:
@@ -128,7 +128,7 @@ def build(src, strict=False):
             print('需判断', warning)
         if strict:
             check(not errors, '\n'.join(errors))
-            verify_review(src.resolve().parent,t)
+            verify_review(src.resolve().parent,t,option)
         for d, row in zip(t['days'], rows):
             d['minutes'] = row[2:8]
             d['steps'] = [[a+'–'+b, start if start==end else start+' → '+end,
@@ -140,11 +140,16 @@ def build(src, strict=False):
                 for pin, block in zip(pins,visits):
                     check(type(pin) is int and 0<=pin<len(d['spots']),
                           f"D{row[0]} {block[0]} 缺少可核对的游览地点，先保留草稿")
+                names = {spot[0] for spot in d['spots']}
                 for a,b,mode,start,end,note,ref in d['blocks']:
+                    if mode=='drive':
+                        missing=[stop for stop in (start,end) if stop not in names]
+                        check(not missing,f"D{row[0]} {a} 缺少驾车落点 {missing}，请标出实际可通车的公共入口，勿用区域中心代替")
                     if mode in ('drive','move') and start != end:
                         check(any(v[1:3]==[start,end] and (v[3]=='driving')==(mode=='drive')
                                   for v in d.get('legs',[])),
                               f"D{row[0]} {a} 请核对导航 {start} → {end} 及方式")
+    photos_before=[d.get('photo') for d in t['days']]
     validate(t, src.resolve().parent)
     for i,d in enumerate(t['days'],1):
         if strict:
@@ -152,7 +157,7 @@ def build(src, strict=False):
             check(d.get('steps') and d.get('tip'),f'D{i} 补全分段走法、导航和当天关键提示')
             check(d.get('picks'), f'D{i} 缺图文推荐')
             photos=[p[4] for p in d['picks'] if p[4]]
-            check(len(set(photos))==len(photos) and d.get('photo') not in photos,
+            check(len(set(photos))==len(photos) and photos_before[i-1] not in photos,
                   f'D{i} 同一张图不应重复展示')
             if not photos or not d.get('photo'):
                 check(str(d.get('photoGap') or '').strip(),f'D{i} 缺主图或推荐配图，请补图或在 photoGap 说明原因')
@@ -161,9 +166,30 @@ def build(src, strict=False):
                 f=src.resolve().parent/pick[4]
                 fmt=f.suffix.lower()[1:].replace('jpg','jpeg')
                 pick[4]='data:image/'+fmt+';base64,'+base64.b64encode(f.read_bytes()).decode('ascii')
+    return t
+
+
+def build(src, strict=False):
+    raw = json.loads(src.read_text(encoding='utf-8'))
+    alternatives=list(choices(raw))
+    t=prepare(raw,src,strict)
+    t.pop('variants',None)
+    variants=[]
+    points_by_day=[d['spots'][:] for d in t['days']]
+    all_bases=t.get('bases',[])[:]
+    for label,when,alt in alternatives:
+        try:
+            prepare(alt,src,strict,label)
+        except ValueError as err:
+            raise ValueError(f'方案 {label} {err}') from err
+        variants.append([label,when,differences(t,alt)])
+        all_bases.extend(alt.get('bases',[]))
+        for i,day in enumerate(alt['days']):
+            points_by_day[i].extend(day['spots'])
     html = (ASSETS / 'page.html').read_text(encoding='utf-8')
     for key in ('leaflet.css','leaflet.js','leaflet-LICENSE'):
         html = html.replace('@@'+key+'@@', (ASSETS / key).read_text(encoding='utf-8'))
+    html=html.replace('@@OPTIONS@@',json.dumps(variants,ensure_ascii=False,allow_nan=False).replace('<',r'\u003c'))
     map_path = src.resolve().parent / 'map.json'
     base = backdrop(map_path)
     details = {}
@@ -180,7 +206,7 @@ def build(src, strict=False):
             check(-86<south<north<86 and -181<west<east<181, '日图范围错误')
             resolution=layer['zoom']
             check(type(resolution) is int and 0<=resolution<=20,'日图层级错误')
-            for name,lat,lon,*_ in t['days'][i]['spots']:
+            for name,lat,lon,*_ in points_by_day[i]:
                 check(south<=lat<=north and west<=lon<=east, f'D{i+1} {name} 超出日图')
             details[i]=[svg,[[south,west],[north,east]],resolution]
     html=html.replace('@@DETAILS@@',json.dumps(details,allow_nan=False).replace('<',r'\u003c')).replace('@@ZOOM@@',json.dumps(base_zoom))
@@ -188,7 +214,7 @@ def build(src, strict=False):
         s,w,n,e = base[1]
         check(-86<s<n<86 and -181<w<e<181, '底图坐标错误')
         if strict:
-            points = t.get('bases',[]) + [p for d in t['days'] for p in d['spots']]
+            points = all_bases + [p for locs in points_by_day for p in locs]
             for name,lat,lon,*_ in points:
                 check(s<=lat<=n and w<=lon<=e, f'{name} 超出内置地图')
         bounds = [[s,w],[n,e]]
