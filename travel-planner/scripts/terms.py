@@ -29,7 +29,7 @@ class Text(HTMLParser):
             self.parts.append(data)
 
 
-NEG = re.compile(r"\b(?:except\w*|exclu\w+|not|no|only|cannot|can't|must|restricted|unless|surcharge|extra|unavailable|ineligible)\b|不可|除外|除く|のみ|できま[せす]ん|対象外|別途|限制|不支持|不适用|仅限|另收", re.I)
+NEG = re.compile(r"\b(?:except\w*|exclu\w+|not|no|only|cannot|can't|must|restricted|unless|surcharge|extra|unavailable|ineligible|deplaning|local renters?|return flight|arriving passengers?|proof of travel|itinerary)\b|不可|除外|除く|のみ|できません|対象外|別途|限制|不支持|不适用|仅限|另收", re.I)
 
 
 def locate(content, terms):

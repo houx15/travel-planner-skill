@@ -242,6 +242,7 @@ function guide(d,i){
 const bases=t.bases||[];
 document.title=t.title;
 el('route').innerHTML=optionPicker()+`<div class="atlas"><div><p class="eyebrow">${dates}</p><h1>${e(t.title)}</h1><p>${e(t.intro)}</p>
+<a id="quote-status" class="warn" href="#budget" hidden></a>
 ${sections.map((i,j)=>{const last=sections[j+1]||days.length;return `<a class="stage" href="#d${i}"><span>${fmt(i)}${last>i+1?'–'+(date(i).getUTCMonth()===date(last-1).getUTCMonth()?date(last-1).getUTCDate():fmt(last-1)):''}</span><b>${e(days[i].stage)}</b><i>${e(days[i].stageNote||'')}</i></a>`}).join('')}
 ${drive?`<small>预计自驾合计 ${Math.floor(drive/60)} 小时 ${drive%60} 分钟</small>`:''}</div>
 <div>${mapBox('atlas')}<div class="mapbar"><button id="fitMap">查看全程</button><button id="switchMap" hidden>切换在线地图</button><small>${bases.length?'按顺序标出各段地点。点标记查看各日。':'点带 + 的标记放大，点单站查看安排。'}</small></div></div></div>
@@ -418,6 +419,14 @@ const divvy=(amount,ws,i)=>{
 };
 const daily=()=>days.map((d,i)=>amounts().map((p,j)=>p.map(v=>divvy(v,weights[j],i))));
 const totals=list=>[0,1].map(j=>list.reduce((v,p)=>v+(p[j]??0),0));
+function showQuoteStatus(){
+ const summary=el('quote-status'), arr=amounts();
+ const missing=arr.filter(x=>x[0]==null).length;
+ const over=t.limit==null?0:Math.round((totals(arr)[1]-t.limit)*100)/100;
+ summary.hidden=!missing && over<=0;
+ summary.textContent=[missing?missing+' 项待核价':'',over>0?'按高值超预算 '+cash(over)+' '+t.currency:'','查看预算与报价 →'].filter(Boolean).join(' · ');
+}
+showQuoteStatus();
 function stayPage(){
  const stretches=[];
  days.forEach((d,i)=>{
@@ -441,6 +450,7 @@ function budgetPage(){
  <h2>估算依据</h2>${rows(['费用','原始估算','计算依据'],t.costs.map(([x,l,h,n])=>[e(x),range([l,h]),e(n)]))}`;
 }
 function calculate(){
+ showQuoteStatus();
  const arr=amounts(),total=totals(arr),missing=arr.filter(x=>x[0]==null).length;
  const openItems=t.costs.filter((x,i)=>arr[i][0]==null).map(x=>x[0]);
  const balance=t.limit==null?null:Math.round((t.limit-total[1])*100)/100;

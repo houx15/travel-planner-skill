@@ -156,6 +156,8 @@ async function test(browser,folder,width){
        const quoted=trip.costs.map(([,lo,hi],i)=>changed&&i===0?12345:hi);
        const msg=await page.locator('#budget-balance').innerText();
        const missing=quoted.filter(x=>x==null).length;
+       const status=page.locator('#quote-status');
+       assert.equal(await status.evaluate(x=>!x.hidden),!!missing||(trip.limit!=null&&Math.round((quoted.reduce((x,y)=>x+(y??0),0)-trip.limit)*100)>0));
        if(missing)assert.ok(msg.includes(missing+' 项未核价'));
        if(trip.limit!=null){
          const left=Math.round((trip.limit-quoted.reduce((total,x)=>total+(x??0),0))*100)/100;

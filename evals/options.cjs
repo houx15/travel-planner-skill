@@ -40,7 +40,7 @@ async function test(browser,folder,width){
    await page.locator('#route select[data-option]').selectOption('0');
    await page.waitForURL(u=>!u.search);
    await page.locator('header nav a[href="#book"]').click();
-   await page.locator('a[href="#budget"]').first().click();
+   await page.locator('.info-switch a[href="#budget"]').first().click();
    await page.waitForURL(url+'#budget');
    assert.equal(await page.locator('#book select[data-option]').inputValue(),'0');
  }

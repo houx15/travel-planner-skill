@@ -177,6 +177,9 @@ def challenges(t, rows):
         for a,b,mode,start,end,note,ref in day['blocks']:
             if re.search(r'刷卡|银行卡|进闸|售票|联票|通票|换票|补票|感应|取车|还车|租车|免票|预约制|contactless|tap (in|out|to)|pass\b|validator',note,re.I):
                 yield f'D{n} {a} {start} → {end} · {note} · 查两端站名或门店的例外、资格与附加费。若被拒，实际如何办理？'
+    if driver[3]:
+        yield ('如涉及租车，核对门店对本地客与到达旅客的要求。机场取车资格单独复核。用门店全页含付款细则查 deplaning、local renter、proof of travel。'
+               '到达旅客与从城内前往的旅客各自怎样办？明确不接待时不要让旅客直接前往。')
     repeats=Counter((a,b) for day in t['days'] for a,b,_ in day.get('decisions',[]))
     for (a,b),count in repeats.items():
         if count >= 3:
@@ -184,6 +187,8 @@ def challenges(t, rows):
     for n,day in enumerate(t['days'],1):
         if day['kind'] in ('rest','light') and not any(b[2]=='visit' for b in day['blocks']):
             yield f'D{n} 整天没有游览。确认旅客想整天放空还是需要可以随时取消的轻松活动。'
+        elif day['kind']=='light' and rows[n-1][2]<60:
+            yield f'D{n} 轻松日仅 {rows[n-1][2]} 分钟，是否低于确认的节奏？检查延伸体验和最晚折返。'
     yield '只读现场行动，比较连续几个下午，找出可以互换地名的项目。下列余量只针对净体验目标。'
     for row,day in zip(rows,t["days"]):
         slack = row[2]-pace["minVisit"]

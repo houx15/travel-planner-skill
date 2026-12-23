@@ -50,6 +50,13 @@ class Route(unittest.TestCase):
         self.assertIn('3 次要求 07:00',str(lines))
         self.assertIn('D2 整天没有游览',str(lines))
 
+    def test_light_is_not_an_excuse_for_underfill(self):
+        self.day.update(kind='light', reason='上午恢复')
+        self.day['blocks'][1][1]=self.day['blocks'][2][0]='09:40'
+        rows,errors,_=audit(self.p)
+        self.assertFalse(errors)
+        self.assertIn('轻松日仅 40 分钟',str(list(challenges(self.p,rows))))
+
     def test_explicit_easy_day(self):
         self.day.update(kind='light')
         self.reject('非普通日')
