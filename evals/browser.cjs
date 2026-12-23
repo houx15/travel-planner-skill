@@ -1,0 +1,138 @@
+const fs=require('node:fs'), path=require('node:path'), {pathToFileURL}=require('node:url');
+const {chromium}=require('playwright'), assert=require('node:assert/strict');
+async function test(browser,folder,width){
+ const viewport={width,height:width<600?844:950};
+ const ctx=await browser.newContext({viewport});
+ const page=await ctx.newPage(),errors=[];
+ page.on('pageerror',err=>errors.push(err.message));
+ page.setDefaultTimeout(5500);
+ const trip=JSON.parse(fs.readFileSync(path.join(folder,'trip.json'),'utf8'));
+ const n=trip.days.length;
+ const url=pathToFileURL(path.resolve(folder,'index.html')).href;
+ await page.goto(url,{waitUntil:'domcontentloaded'});
+ await page.locator('#atlas .pin').first().waitFor();
+ assert.equal(await page.locator('article').count(),n);
+ const result={viewport,n,errors,thumbs:[],expected:[]};
+ const checkWidth=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'overflow on '+page.url());
+ await checkWidth();
+ const tiles=()=>page.locator('#atlas img.leaflet-tile-loaded').count();
+ await page.waitForTimeout(1200);
+ result.baseTiles=await tiles();
+ result.localMap=await page.locator('#atlas .leaflet-image-layer').count()>0;
+ if(result.localMap){
+   await ctx.setOffline(true);
+   await page.reload({waitUntil:'domcontentloaded'});
+   await page.waitForFunction(()=>document.querySelector('#atlas .leaflet-image-layer')?.naturalWidth>0);
+   await page.screenshot({path:path.join(folder,width+'-offline.png')});
+   await ctx.setOffline(false);
+   await page.reload({waitUntil:'domcontentloaded'});
+   await page.waitForFunction(()=>document.querySelector('#atlas .leaflet-image-layer')?.naturalWidth>0);
+   await page.locator('#fitMap').click();
+ }
+ await page.screenshot({path:path.join(folder,width+'.png'),timeout:12000});
+ const marker=page.locator('#atlas .pin').last();
+ await marker.evaluate(x=>x.click());
+ await page.locator('#atlas .leaflet-popup').first().waitFor();
+ await page.keyboard.press('Escape');
+ const amount=await page.locator('.strip a').count();
+ assert.equal(amount,n);
+ const photos=[];
+ for(let i=0;i<n;i++){
+   await page.locator('.strip a').nth(i).click();
+   await page.waitForURL(url+'#d'+i);
+   const article=page.locator('#d'+i);
+   await article.locator('img:not(.leaflet-tile)').evaluateAll(els=>Promise.all(els.map(x=>{x.loading='eager';return x.decode().catch(()=>null)})));
+   const thumbs=article.locator('.thumb');
+   result.expected.push((trip.days[i].picks||[]).filter(p=>p[4]).length);
+   result.thumbs.push(await article.locator('.thumb img').evaluateAll(els=>els.filter(x=>x.complete && x.naturalWidth>0 && x.naturalHeight>0).length));
+   if(i===0||i===n-1){
+     await article.screenshot({path:path.join(folder,width+'-overview-'+(i+1)+'.png'),timeout:15000,style:'header{visibility:hidden!important}'});
+     if(await thumbs.count()){
+       await thumbs.first().click();
+       await page.locator('dialog[open] img').evaluate(el=>el.decode());
+       await page.locator('dialog button').click();
+       assert.equal(await page.locator('dialog[open]').count(),0);
+     }
+   }
+   for(const more of await article.locator('.excerpt summary').all()){
+     await more.click();
+     await more.click();
+   }
+   await article.locator(':scope > details > summary').click();
+   await article.locator('.detail .pin').first().waitFor();
+   assert.ok(await article.locator('.stop a').count()>=2);
+   await checkWidth();
+   if(i===0)await article.screenshot({path:path.join(folder,width+'-day.png'),timeout:12000,style:'header{visibility:hidden!important}'});
+   await article.locator('[data-back]').click();
+   assert.equal(await article.locator(':scope > details').getAttribute('open'),null);
+   if(await article.locator('img[alt]:not(.leaflet-tile)').evaluateAll(els=>els.some(x=>x.parentElement.tagName==='FIGURE'&&x.naturalWidth>0)))photos.push(i+1);
+ }
+ result.photos=photos;
+ result.imageFailures=trip.days.flatMap((d,i)=>{
+   const failed=[];
+   if(d.photo&&!photos.includes(i+1))failed.push('D'+(i+1)+' 主图');
+   if(result.thumbs[i]!==result.expected[i])failed.push('D'+(i+1)+' 小图 '+result.thumbs[i]+'/'+result.expected[i]);
+   return failed;
+ });
+ if(n===1)assert.doesNotMatch(await page.locator('#route').innerText(),/住宿|房费|入住|退房/);
+ for(const section of ['book','todo','route']){
+   await page.locator('header nav a[href="#'+section+'"]').click();
+   await page.locator('#'+section).waitFor();
+   await checkWidth();
+   if(section==='book'){
+     const links=new Set();
+     const tabs=await page.locator('.info-switch a').evaluateAll(els=>els.map(x=>x.hash));
+     assert.ok(tabs.includes('#budget'));
+     assert.equal(tabs.includes('#stays'),n>1);
+     result.tabs=tabs;
+     for(const tab of tabs){
+       await page.locator('.info-switch a[href="'+tab+'"]').click();
+       await page.waitForURL(url+tab);
+       await page.locator('.info-switch a.on[href="'+tab+'"]').waitFor();
+       await checkWidth();
+       for(const link of await page.locator('#book table a').evaluateAll(els=>els.map(x=>x.href)))links.add(link);
+       await page.screenshot({path:path.join(folder,width+'-'+tab.slice(1)+'.png')});
+     }
+     for(const [x,y,key] of trip.bookings){
+       assert.ok(links.has(new URL(trip.sources[key][1]).href),'missing '+key);
+     }
+     result.bookingLinks=trip.bookings.length;
+     result.total=await page.locator('.budget-summary').innerText();
+     assert.equal(await page.locator('.prices tbody tr').count(),n);
+     await page.locator('#prices summary').click();
+     const cost=page.locator('[data-cost="0"]');
+     await cost.fill('12345');
+     const changed=await page.locator('.budget-summary').innerText();
+     assert.notEqual(changed,result.total);
+     await page.reload({waitUntil:'domcontentloaded'});
+     assert.equal(await page.locator('.budget-summary').innerText(),changed);
+     await page.locator('#prices summary').click();await page.locator('#resetBudget').click();
+     assert.equal(await page.locator('.budget-summary').innerText(),result.total);
+     result.quoteReload=true;
+     if(width<750)await page.locator('.compact summary').first().click();
+   }
+   if(section==='todo'){
+     const box=page.locator('#todo input').first();
+     await box.check();await page.reload({waitUntil:'domcontentloaded'});assert.ok(await box.isChecked());await box.uncheck();
+     result.todoReload=true;
+   }
+ }
+ assert.deepEqual(errors,[]);
+ await ctx.close();
+ console.log(JSON.stringify(result));
+ return result;
+}
+(async()=>{
+ const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH});
+ try{
+   for(const folder of process.argv.slice(2)){
+     const results=[];
+     for(const width of [1366,390])results.push(await test(browser,folder,width));
+     fs.writeFileSync(path.join(folder,'browser.json'),JSON.stringify(results,null,2));
+     if(results.some(x=>x.imageFailures.length)){
+       console.error('部分配图未显示，请检查 '+path.join(folder,'browser.json'));
+       process.exitCode=1;
+     }
+   }
+ } finally {await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});
