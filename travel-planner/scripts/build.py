@@ -9,6 +9,7 @@ import sys
 from atlas import backdrop, fallback, draw
 from check_plan import audit, verify_review
 from options import choices, differences
+from prices import validate_prices
 from stations import missing as missing_stations
 from traces import validate_traces
 
@@ -152,6 +153,8 @@ def prepare(t, src, strict, option=None):
                               f"D{row[0]} {a} 请核对导航 {start} → {end} 及方式")
     photos_before=[d.get('photo') for d in t['days']]
     validate(t, src.resolve().parent)
+    if strict:
+        validate_prices(t)
     for i,d in enumerate(t['days'],1):
         if strict:
             fields(d,'story activity')

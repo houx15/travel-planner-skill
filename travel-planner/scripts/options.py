@@ -4,7 +4,7 @@ from copy import deepcopy
 
 def expand(base, choice):
     allowed={'label','when','days','costs','info','bookings','tasks','priority',
-             'priorityPage','intro','bases'}
+             'priorityPage','intro','bases','priceChecks'}
     extra=set(choice)-allowed
     if extra:
         raise ValueError(f'方案不允许更改这些字段 {sorted(extra)}')

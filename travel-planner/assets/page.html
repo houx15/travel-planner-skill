@@ -417,6 +417,12 @@ const panels=[['book',inf.air?'航班与集合':'交通与集合'],...(days.leng
 const costs=t.costs.map(([name,lo,hi])=>[lo,hi]);
 let quotes={};
 try{quotes=JSON.parse(localStorage.getItem(storageKey)||'{}')||{}}catch{}
+function priceEvidence(name){
+ const row=t.priceChecks?.[name];
+ if(!row)return '';
+ const [day,kind,ids,why]=row;
+ return '<details><summary>'+e(kind)+' · '+e(day)+'</summary>'+e(why)+' '+ids.map(k=>src(k)).join(' · ')+'</details>';
+}
 const amounts=()=>costs.map((p,i)=>Number.isFinite(quotes[i])&&quotes[i]>=0?[quotes[i],quotes[i]]:p);
 const divvy=(amount,ws,i)=>{
  const step=t.currency==='JPY'?1:100, all=ws.reduce((v,b)=>v+b,0);
@@ -453,7 +459,7 @@ function budgetPage(){
  <details id="prices"><summary>录入实际报价</summary><p class="muted" id="savePrice">均填全组总额，空白沿用原估算。修改仅保存在当前浏览器。</p><div class="field-row">${t.costs.map(([name],i)=>`<label>${e(name)}<input type="number" min="0" step="0.01" inputmode="decimal" placeholder="可填实际报价" data-cost="${i}" value="${Number.isFinite(quotes[i])?quotes[i]:''}"></label>`).join('')}</div><button id="resetBudget">恢复原估算</button></details>
  <h2>每日预算</h2><div id="result" aria-live="polite"></div>
  <p class="muted">${e(inf.allocation||'原始数据未给出每日占比，费用按日均摊示意。')} 金额单位为 ${e(t.currency)}。</p>
- <h2>估算依据</h2>${rows(['费用','原始估算','计算依据'],t.costs.map(([x,l,h,n])=>[e(x),range([l,h]),e(n)]))}`;
+ <h2>估算依据</h2>${rows(['费用','原始估算','计算依据'],t.costs.map(([x,l,h,n])=>[e(x),range([l,h]),e(n)+priceEvidence(x)]))}`;
 }
 function calculate(){
  showQuoteStatus();

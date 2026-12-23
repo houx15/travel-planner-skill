@@ -26,7 +26,9 @@ def fixture():
         legs=[['公交','A','B','transit']],blocks=[
             ['09:00','09:30','move','A','B','公交','a'],
             ['09:30','13:30','visit','B','B','看展','a']])
-    trip['variants']=[dict(label='稍晚出发',when='晚起时使用，少看庭园',
+    checks=deepcopy(trip['priceChecks'])
+    checks['餐费'][1]='预留'
+    trip['variants']=[dict(label='稍晚出发',priceChecks=checks,when='晚起时使用，少看庭园',
         days={'1':dict(stationChecks={n:['a','测试'] for n in 'CB'},blocks=[['10:00','10:30','move','C','B','改从 C 出发','a'],
                                 ['10:30','14:30','visit','B','B','只看室内','a']],
                        story='十点半入馆',legs=[['公交','C','B','transit']],why='略过庭园')},
@@ -61,6 +63,21 @@ class Options(unittest.TestCase):
         self.assertEqual(delta['costs'][0][1],50)
         self.assertEqual(delta['info']['start'],'10:00 出发')
         self.assertNotIn('photo',delta['days']['0'])
+
+    def test_missing_public_authority(self):
+        self.data['priceChecks']['交通'][1:3]=['公共票价',['a','a']]
+        with self.assertRaisesRegex(ValueError,'主管单位'):
+            build(save(self.root,self.data),True)
+
+    def test_missing_option_price(self):
+        self.alt['costs'][0][0]='新车票'
+        with self.assertRaisesRegex(ValueError,'priceChecks'):
+            build(save(self.root,self.data),True)
+
+    def test_wrong_price_day(self):
+        self.data['priceChecks']['交通'][0]='2027-01-02'
+        with self.assertRaisesRegex(ValueError,'priceChecks'):
+            build(save(self.root,self.data),True)
 
     def test_wrong_leg(self):
         del self.alt['days']['1']['legs']
