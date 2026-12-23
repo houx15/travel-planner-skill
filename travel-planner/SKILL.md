@@ -49,6 +49,8 @@ description: Plan or revise real day trips and multi-day travel. Gather preferen
 
 路线确认前只输出问题或摘要。确认后先把预订核查结果写入工作目录的 reservations.md，保留时间依据，然后再查每日细节。按 [网页数据](references/web.md) 生成可编辑的 trip.json，使用本技能的 scripts/build.py 渲染完整单文件 index.html，交付两者。修订行程时从同一数据更新，另存旧版本。无需启动服务器。不输出私人地址、口令、真实订单号或证件信息。
 
+在写完 trip.json 并核对地标坐标后，若没有可靠的 map.json，先执行 `python3 /技能路径/scripts/offline_map.py trip.json` 取得小区域离线底图，按 [地图说明](references/web.md) 核实。只用公开地标，拒绝联网时跳过并说明。核查每个游览段与地图落点的对应。底图只交代方位，分段交通与真实路网另查。
+
 网页首页须采用 references/web.md 的每日图文总览格式，含 story、activity、picks，交通与退订细节放在详情和行程与预算分栏。交付时用 build.py trip.json --check-delivery 核对分栏和图文。重要景点、餐饮和住宿推荐要有实景和具体的推荐理由，单张风景图加长段文字视为未完成。不得以图片数量为由降低真实性。
 
 ## 交付前亲自走读

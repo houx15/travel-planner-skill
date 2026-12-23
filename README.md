@@ -34,4 +34,4 @@ python3 -B -m unittest discover -s evals
 REVIEW_ALL=1 node evals/browser.cjs /path/to/test-trip
 ```
 
-地图使用 Leaflet 1.9.4，随包附带 [许可声明](travel-planner/assets/leaflet-LICENSE)。底图来自 [OpenStreetMap](https://www.openstreetmap.org/copyright)。行程与预订、协作账本、私人地址均无需放入 Skill。
+地图使用 Leaflet 1.9.4，随包附带 [许可声明](travel-planner/assets/leaflet-LICENSE)。可选离线底图由 [OpenFreeMap](https://openfreemap.org/) 的 [OpenMapTiles](https://www.openmaptiles.org/) 矢量数据或 Overpass 地理数据生成，来源为 [OpenStreetMap](https://www.openstreetmap.org/copyright)。行程与预订、协作账本、私人地址均无需放入 Skill。

@@ -30,6 +30,27 @@ async function test(browser,folder,width){
    await page.locator('#fitMap').click();
  }
  await page.screenshot({path:path.join(folder,width+'.png'),timeout:12000});
+ if(!result.localMap && process.env.REVIEW_ALL==='1'){
+   const cold=await browser.newContext({viewport,offline:true});
+   try{
+     const offline=await cold.newPage();
+     offline.setDefaultTimeout(5000);
+     await offline.goto(url,{waitUntil:'domcontentloaded'});
+     for(let j=-1;j<n;j++){
+       if(j>=0)await offline.locator('#d'+j+' .openDay').click();
+       const id=j<0?'atlas':'detail'+j;
+       const area=offline.locator('#'+id);
+       await area.locator('.pin').first().waitFor();
+       const msg=offline.locator('#warning-'+id);
+       await msg.waitFor();
+       const a=await area.boundingBox(), b=await msg.boundingBox();
+       assert.ok(b.y>=a.y+a.height-1,'offline notice covers '+id);
+       await area.screenshot({path:path.join(folder,width+'-offline-'+id+'.png')});
+       if(j>=0)await offline.locator('#d'+j+' [data-back]').click();
+     }
+     result.offlinePins=n+1;
+   }finally{await cold.close()}
+ }
  const marker=page.locator('#atlas .pin').last();
  await marker.evaluate(x=>x.click());
  await page.locator('#atlas .leaflet-popup').first().waitFor();
