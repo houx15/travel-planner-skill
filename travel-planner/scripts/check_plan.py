@@ -111,6 +111,10 @@ def audit(t):
                 errors.append(tag + '驾驶超限')
         rows.append((i, kind, total['visit'], total['drive'], total['move'], total['meal'],
                      total['buffer'], total['rest'], d['walkKm']))
+    exact = [i for i, kind, minutes_used, *_ in rows if kind=='full' and minutes_used==pace['minVisit']]
+    full = sum(kind=='full' for _,kind,*_ in rows)
+    if len(exact) >= 3 and len(exact) * 3 >= full:
+        review.append(f'普通日 {exact} 恰好达到最低时长，遮住目标后用实际资料复算')
     if long_days > pace['extendedDays']:
         errors.append(f'延长驾驶共 {long_days} 天，超过约定')
     return rows, errors, review
