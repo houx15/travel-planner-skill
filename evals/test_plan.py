@@ -40,6 +40,14 @@ class Route(unittest.TestCase):
         self.day['blocks'][1][1] = self.day['blocks'][2][0] = '09:50'
         self.assertFalse(audit(self.p)[1])
 
+    def test_too_late_to_act(self):
+        self.day.update(fallback='若停运，改为 07:30 集合')
+        self.reject('提前检查')
+        self.day['decisions']=[['08:00','07:30','查停运，改集合时间']]
+        self.reject('决定时间')
+        self.day['decisions'][0][0]='06:30'
+        self.assertFalse(audit(self.p)[1])
+
     def test_breaks(self):
         self.day['blocks'][1][0]='08:45'
         self.day['blocks'][2][3]='山'

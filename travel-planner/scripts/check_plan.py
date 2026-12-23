@@ -66,6 +66,16 @@ def audit(t):
             if not d.get('reason','').strip():
                 errors.append(tag + '非普通日缺少依据')
             review.append(tag + kind + ' 核对是否符合约定 ' + d.get('reason',''))
+        decisions = d.get('decisions',[])
+        for when, deadline, action in decisions:
+            if minutes(when) >= minutes(deadline) or not action.strip():
+                errors.append(tag + '决定时间必须早于最迟应对时刻，并写明动作')
+        if d['blocks']:
+            first = minutes(d['blocks'][0][0])
+            times = re.findall(r'(?<![0-9])([01]?[0-9]|2[0-3])[:：]([0-5][0-9])', d['fallback'])
+            early = [int(h)*60+int(m) for h,m in times if int(h)*60+int(m) < first]
+            if early and not any(minutes(deadline) <= min(early) for _,deadline,_ in decisions):
+                errors.append(tag + '备选时刻早于主线首个动作，需把提前检查写进 decisions')
         clock = None
         total = Counter()
         for a, b, mode, start, end, note, ref in d['blocks']:
