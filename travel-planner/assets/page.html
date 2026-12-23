@@ -28,7 +28,7 @@ dt{color:var(--tone);font-size:14px}dd{margin:0}.lead{font-size:18px;font-weight
 summary{cursor:pointer;font-weight:650;padding:14px 0;color:var(--accent)}
 .detail{padding:16px 0;display:grid;grid-template-columns:1fr 1fr;gap:4%}.detail .map{height:330px}
 .stop{display:block;padding:10px 0;border-bottom:1px solid var(--line)}.stop b{color:var(--accent);margin-right:12px}
-.pills{display:flex;gap:7px;flex-wrap:wrap;font-size:14px}.sheet{margin:38px 0}.sheet h2{margin-top:32px}
+.pills a{white-space:normal;max-width:100%;overflow-wrap:anywhere}.pills{display:flex;gap:7px;flex-wrap:wrap;font-size:14px}.sheet{margin:38px 0}.sheet h2{margin-top:32px}
 .table{width:100%;border-collapse:collapse;text-align:left}.table td,.table th{border-bottom:1px solid var(--line);padding:13px 12px;vertical-align:top}
 .table th{background:var(--wash)}.table td:first-child{width:22%;font-weight:600}.num{font-variant-numeric:tabular-nums;min-width:150px}
 label{display:flex;align-items:baseline;gap:12px;padding:14px 0;border-bottom:1px solid var(--line);cursor:pointer}input{accent-color:var(--ink);transform:scale(1.3)}input:checked+span{color:var(--tone);text-decoration:line-through}
@@ -287,7 +287,7 @@ function showMap(id,idx){
    pts.push(...[path.getBounds().getSouthWest(),path.getBounds().getNorthEast()]);
   }
  }
- const fit=()=>m.fitBounds(pts,{paddingTopLeft:[58,36],paddingBottomRight:[id==='atlas'&&days.length>1?54:28,36],maxZoom:16,animate:false});fit();
+ const fit=()=>m.fitBounds(pts,{paddingTopLeft:[58,36],paddingBottomRight:[id==='atlas'&&days.length>1?54:28,baseURI?64:40],maxZoom:16,animate:false});fit();
  const pins=L.layerGroup().addTo(m);
  function draw(){
   pins.clearLayers();

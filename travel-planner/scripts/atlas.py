@@ -29,7 +29,10 @@ def backdrop(path):
 
 def fallback(t, base):
     pts=[(i+1,s) for i,d in enumerate(t['days']) for s in d['spots']]
-    if len(t['days'])>6:pts=[(i+1,d['spots'][0]) for i,d in enumerate(t['days'])]
+    if t.get('bases'):
+        pts=[(row[3]+1,row) for row in t['bases']]
+    elif len(t['days'])>1:
+        pts=[(i+1,d['spots'][d.get('focus',0)]) for i,d in enumerate(t['days'])]
     if base:
         _,(s,w,n,e),_=base
     else:
