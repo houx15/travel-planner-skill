@@ -227,6 +227,12 @@ function guide(d,i){
  const steps=d.steps||d.spots.map(([name,,,desc],j)=>['第 '+(j+1)+' 站',name,name,desc]);
  const checks=(d.decisions||[]).map(([a,b,what])=>'<div class="hint"><b>'+e(a)+' 检查 · '+e(b)+' 前行动</b>'+e(what)+'</div>').join('');
  const stats=d.minutes?'<p><b>预计游览 '+d.minutes[0]+' 分钟</b> · 移动 '+(d.minutes[1]+d.minutes[2])+' 分钟 · 用餐与休息 '+(d.minutes[3]+d.minutes[5])+' 分钟 · 预留 '+d.minutes[4]+' 分钟</p><p>'+e(d.why)+'</p>':'';
+ const stopNames=[...new Set((d.legs||[]).filter(x=>x[3]==='transit').flatMap(x=>x.slice(1,3)))];
+ const notices=stopNames.filter(x=>d.stationChecks?.[x]).map(name=>{
+  const [key,note]=d.stationChecks[name];
+  return '<p>'+src(key,name)+' · '+e(note)+'</p>';
+ }).join('');
+ const stationInfo=notices?'<details><summary>车站出入口与施工提醒</summary>'+notices+'</details>':'';
  const used=new Set();
  const list=steps.map(([when,name,place,note],j)=>{
   const block=d.blocks?.[j];
@@ -237,7 +243,7 @@ function guide(d,i){
   return `<div class="stop"><span>${e(when)}</span><div>${place?searchPlace(place,name):'<strong>'+e(name)+'</strong>'}<p>${e(note)} ${block?.[6]?src(block[6],'依据'):''}</p>${go}</div></div>`;
  }).join('');
  const links=(d.legs||[]).map((v,j)=>used.has(j)?'':leg(...v)).join('');
- return `${checks}${stats}${links?'<div class="directions"><b>分段导航</b>'+links+'</div>':''}<div class="detail"><div>${list}</div><div class="local">${mapBox('detail'+i)}<div class="mapkey">${d.spots.map((s,j)=>'<button type="button" data-spot="'+i+','+j+'"><b>'+(j+1)+'</b>'+e(d.labels?.[j]||s[0])+'</button>').join('')}</div><p>${e(d.mapNote||'地图标出主要地点。详细走法和当日路况请打开导航查看。')}</p></div></div>`;
+ return `${checks}${stats}${links?'<div class="directions"><b>分段导航</b>'+links+'</div>':''}<div class="detail"><div>${list}${stationInfo}</div><div class="local">${mapBox('detail'+i)}<div class="mapkey">${d.spots.map((s,j)=>'<button type="button" data-spot="'+i+','+j+'"><b>'+(j+1)+'</b>'+e(d.labels?.[j]||s[0])+'</button>').join('')}</div><p>${e(d.mapNote||'地图标出主要地点。详细走法和当日路况请打开导航查看。')}</p></div></div>`;
 }
 const bases=t.bases||[];
 document.title=t.title;

@@ -22,11 +22,12 @@ def fixture():
     trip['days'][0].update(kind='full',why='看馆',walkKm=3,visitPins=[0],
         story='上午入馆',activity='步行',picks=[['景点','馆','画廊',0,'','']],
         photoGap='仅用于程序测试',tip=['决定','提前看天气'],
+        stationChecks={n:['a','测试'] for n in 'AB'},
         legs=[['公交','A','B','transit']],blocks=[
             ['09:00','09:30','move','A','B','公交','a'],
             ['09:30','13:30','visit','B','B','看展','a']])
     trip['variants']=[dict(label='稍晚出发',when='晚起时使用，少看庭园',
-        days={'1':dict(blocks=[['10:00','10:30','move','C','B','改从 C 出发','a'],
+        days={'1':dict(stationChecks={n:['a','测试'] for n in 'CB'},blocks=[['10:00','10:30','move','C','B','改从 C 出发','a'],
                                 ['10:30','14:30','visit','B','B','只看室内','a']],
                        story='十点半入馆',legs=[['公交','C','B','transit']],why='略过庭园')},
         costs=[['交通',50,50,'实测单价'],['餐费',60,65,'午饭']],

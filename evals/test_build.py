@@ -47,6 +47,10 @@ class Render(unittest.TestCase):
                  photoGap='测试数据',legs=[['公交','A','B','transit']],tip=['闭馆','改期'],
                  steps=[['过期','已删路线','A','旧版']])
         self.path.write_text(json.dumps(self.data))
+        with self.assertRaisesRegex(ValueError,'stationChecks'):
+            build.build(self.path, strict=True)
+        d['stationChecks']={'A':['a','东口施工，走西口'],'B':['a','北口下车']}
+        self.path.write_text(json.dumps(self.data))
         build.build(self.path, strict=True)
         html=(self.path.parent/'index.html').read_text()
         self.assertIn('09:30–13:30',html)

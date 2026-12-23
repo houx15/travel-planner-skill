@@ -9,6 +9,7 @@ import sys
 from atlas import backdrop, fallback, draw
 from check_plan import audit, verify_review
 from options import choices, differences
+from stations import missing as missing_stations
 from traces import validate_traces
 
 ASSETS = Path(__file__).resolve().parents[1] / 'assets'
@@ -161,6 +162,8 @@ def prepare(t, src, strict, option=None):
                   f'D{i} 同一张图不应重复展示')
             if not photos or not d.get('photo'):
                 check(str(d.get('photoGap') or '').strip(),f'D{i} 缺主图或推荐配图，请补图或在 photoGap 说明原因')
+            unchecked=list(missing_stations(d,t['sources']))
+            check(not unchecked, f'D{i} 请按出行日期搜索站点停用、施工、过站不停和出口公告，填写 stationChecks {unchecked}')
         for pick in d.get('picks',[]):
             if pick[4] and not pick[4].startswith('https://'):
                 f=src.resolve().parent/pick[4]
