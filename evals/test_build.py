@@ -16,6 +16,10 @@ class Render(unittest.TestCase):
     def setUp(self):
         ref = (ROOT / 'travel-planner/references/web.md').read_text()
         self.data = json.loads(re.search(r'```json\n(.*?)\n```', ref, re.S)[1])
+        self.data['pace']=dict(minVisit=240,maxWalk=8,maxDrive=180,extendedDrive=240,extendedDays=2)
+        self.data['days'][0].update(kind='full',why='参观',walkKm=5,blocks=[
+            ['09:00','09:30','move','A','B','公交','a'],
+            ['09:30','13:30','visit','B','B','看展','a']])
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.path = Path(self.tmp.name)/'trip.json'
@@ -31,6 +35,27 @@ class Render(unittest.TestCase):
         self.assertNotIn('</script> & scenic', html)
         self.assertNotIn('@@TRIP@@', html)
         self.assertIn('Redistribution and use', html)
+
+    def test_delivery_uses_plan(self):
+        self.data['info']=dict(start='A',end='B',transport=[0],allocation='x',
+                               labels=['A','B'],weights=[[1],[1]])
+        d=self.data['days'][0]
+        d.update(story='午后',activity='步行',picks=[['景点','馆','馆内',0,'','']],
+                 photoGap='测试数据',legs=[['公交','A','B','transit']],tip=['闭馆','改期'],
+                 steps=[['过期','已删路线','A','旧版']])
+        self.path.write_text(json.dumps(self.data))
+        build.build(self.path, strict=True)
+        html=(self.path.parent/'index.html').read_text()
+        self.assertIn('09:30–13:30',html)
+        self.assertNotIn('已删路线',html)
+        d['blocks'][1][1]='10:20'
+        self.path.write_text(json.dumps(self.data))
+        with self.assertRaisesRegex(ValueError,'净体验仅 50'):
+            build.build(self.path, strict=True)
+        del self.data['pace']
+        self.path.write_text(json.dumps(self.data))
+        with self.assertRaisesRegex(ValueError,'缺少路线审查数据'):
+            build.build(self.path, strict=True)
 
     def test_nights(self):
         self.data['end'] = '2027-01-02'
@@ -81,6 +106,11 @@ class Render(unittest.TestCase):
                                  labels=['A','B'],weights=[[1],[1]])
         d=self.data['days'][0]
         d.update(story='园中小桥',activity='步行',picks=[['景点','桥','位置',0,'','']])
+        self.path.write_text(json.dumps(self.data))
+        with self.assertRaisesRegex(ValueError,'请核对导航'):
+            build.build(self.path,strict=True)
+        d.update(steps=[['早上','起点','A','从车站出发'],['中午','终点','B','午餐']],
+                 legs=[['公交','A','B','transit']],tip=['下雨','直接返程'])
         self.path.write_text(json.dumps(self.data))
         with self.assertRaisesRegex(ValueError,'photoGap'):
             build.build(self.path,strict=True)

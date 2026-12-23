@@ -2,6 +2,8 @@
 
 一个中文旅行规划 Skill，适用于有联网检索和本地文件能力的模型。输入旅行想法后，先比较方向。收到你的选择后，才开始查预订和制作交互式网页。支持一天无住宿、多日城市游及长途自驾。
 
+**试验版，尚未通过整套独立验收。** 当前进展见 [试用记录](evals/status.md)。
+
 ## 使用
 
 将仓库内的 `travel-planner` 整个目录复制到 `~/.codex/skills/` 下，保留其中的 agents、assets、references 和 scripts。已有同名 Skill 时先比较版本。打开一个新会话，输入类似下面的需求。
@@ -21,14 +23,15 @@
 渲染器需要 Python 3.9 或更高版本，无需第三方 Python 包。数据字段见 [网页数据](travel-planner/references/web.md)。在仓库目录运行以下命令，渲染器会写入输入文件旁的 index.html。
 
 ```sh
+python3 travel-planner/scripts/check_plan.py /path/to/plan.json
 python3 travel-planner/scripts/build.py /path/to/trip.json --check-delivery
-python3 -B evals/test_build.py
+python3 -B -m unittest discover -s evals
 ```
 
-独立会话的测试方法见 [场景](evals/scenarios.md)，现有证据及限制见 [试用记录](evals/status.md)。浏览器验证需要可供 Node.js 加载的 Playwright 和 Chromium。已有 Chromium 时可用 CHROMIUM_PATH 指定可执行文件。测试目录应仅包含可在浏览器中打开的受信任样例。命令会在其内保存手机和桌面截图及 browser.json。若有已配置却未实际显示的图片，测试退出码非零，查看 imageFailures 可定位相应日期。
+先按 [路线审查](travel-planner/references/planning.md) 审查每一天，再从同一数据生成网页。脚本只能发现一部分矛盾。独立评审必须按 [评审方法](evals/rubric.md) 复算时间、替换相似日、核查交通和实价。独立会话的测试方法见 [场景](evals/scenarios.md)，现有证据及限制见 [试用记录](evals/status.md)。浏览器验证需要可供 Node.js 加载的 Playwright 和 Chromium。已有 Chromium 时可用 CHROMIUM_PATH 指定可执行文件。测试目录应仅包含可在浏览器中打开的受信任样例。命令会在其内保存手机和桌面截图及 browser.json。若有已配置却未实际显示的图片，测试退出码非零，查看 imageFailures 可定位相应日期。
 
 ```sh
-node evals/browser.cjs /path/to/test-trip
+REVIEW_ALL=1 node evals/browser.cjs /path/to/test-trip
 ```
 
 地图使用 Leaflet 1.9.4，随包附带 [许可声明](travel-planner/assets/leaflet-LICENSE)。底图来自 [OpenStreetMap](https://www.openstreetmap.org/copyright)。行程与预订、协作账本、私人地址均无需放入 Skill。

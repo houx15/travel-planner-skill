@@ -45,7 +45,7 @@ async function test(browser,folder,width){
    const thumbs=article.locator('.thumb');
    result.expected.push((trip.days[i].picks||[]).filter(p=>p[4]).length);
    result.thumbs.push(await article.locator('.thumb img').evaluateAll(els=>els.filter(x=>x.complete && x.naturalWidth>0 && x.naturalHeight>0).length));
-   if(i===0||i===n-1){
+   if(i===0||i===n-1||process.env.REVIEW_ALL==='1'){
      await article.screenshot({path:path.join(folder,width+'-overview-'+(i+1)+'.png'),timeout:15000,style:'header{visibility:hidden!important}'});
      if(await thumbs.count()){
        await thumbs.first().click();
@@ -58,9 +58,24 @@ async function test(browser,folder,width){
      await more.click();
      await more.click();
    }
-   await article.locator(':scope > details > summary').click();
+   await article.locator('.openDay').click();
    await article.locator('.detail .pin').first().waitFor();
-   assert.ok(await article.locator('.stop a').count()>=2);
+   if(process.env.REVIEW_ALL==='1'){
+     await page.waitForTimeout(450);
+     await article.screenshot({path:path.join(folder,width+'-detail-'+(i+1)+'.png'),timeout:15000,style:'body>header{visibility:hidden!important}'});
+   }
+   assert.ok(await article.locator('.stop').count()>=1);
+   const day=trip.days[i];
+   assert.equal(await article.locator('.mapkey [data-spot]').count(),day.spots.length);
+   assert.equal(await article.locator('.stop').count(),(day.blocks||day.steps).length);
+   const links=await article.locator('.directions a').evaluateAll(xs=>xs.map(x=>x.href));
+   assert.deepEqual(links.map(x=>{
+     const params=new URL(x).searchParams;
+     return ['origin','destination','travelmode'].map(k=>params.get(k));
+   }),(day.legs||[]).map(x=>x.slice(1)));
+   await article.locator('.mapkey [data-spot]').last().click();
+   await article.locator('.local .leaflet-popup').waitFor();
+   await article.locator('.mapkey button').last().click();
    await checkWidth();
    if(i===0)await article.screenshot({path:path.join(folder,width+'-day.png'),timeout:12000,style:'header{visibility:hidden!important}'});
    await article.locator('[data-back]').click();
@@ -68,6 +83,7 @@ async function test(browser,folder,width){
    if(await article.locator('img[alt]:not(.leaflet-tile)').evaluateAll(els=>els.some(x=>x.parentElement.tagName==='FIGURE'&&x.naturalWidth>0)))photos.push(i+1);
  }
  result.photos=photos;
+ result.directions=trip.days.reduce((n,d)=>n+d.legs.length,0);
  result.imageFailures=trip.days.flatMap((d,i)=>{
    const failed=[];
    if(d.photo&&!photos.includes(i+1))failed.push('D'+(i+1)+' 主图');
@@ -112,6 +128,7 @@ async function test(browser,folder,width){
      if(width<750)await page.locator('.compact summary').first().click();
    }
    if(section==='todo'){
+     await page.screenshot({path:path.join(folder,width+'-todo.png'),fullPage:true});
      const box=page.locator('#todo input').first();
      await box.check();await page.reload({waitUntil:'domcontentloaded'});assert.ok(await box.isChecked());await box.uncheck();
      result.todoReload=true;
@@ -129,6 +146,10 @@ async function test(browser,folder,width){
      const results=[];
      for(const width of [1366,390])results.push(await test(browser,folder,width));
      fs.writeFileSync(path.join(folder,'browser.json'),JSON.stringify(results,null,2));
+     if(results.some(x=>!x.localMap&&!x.baseTiles)){
+       console.error('只有图钉，未加载地理底图 '+folder);
+       process.exitCode=1;
+     }
      if(results.some(x=>x.imageFailures.length)){
        console.error('部分配图未显示，请检查 '+path.join(folder,'browser.json'));
        process.exitCode=1;

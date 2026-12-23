@@ -1,0 +1,90 @@
+"""Trips which look plausible in a calendar but break on the ground."""
+from pathlib import Path
+import sys
+import unittest
+from copy import deepcopy
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'travel-planner/scripts'))
+from check_plan import audit
+
+
+class Route(unittest.TestCase):
+    def setUp(self):
+        self.day = dict(kind='full',why='步道',walkKm=6,drive=60,fallback='折返',
+            blocks=[['08:30','09:00','drive','家','湖','停车','x'],
+                    ['09:00','13:00','visit','湖','湖','环湖','x'],
+                    ['13:00','14:00','meal','湖','湖','野餐',''],
+                    ['14:00','14:30','drive','湖','家','回家','x']])
+        self.p = dict(start='2027-02-01',end='2027-02-01',days=[self.day],
+            sources={'x':['湖','https://example.org']},limit=100,currency='USD',
+            costs=[['交通',20,80,'往返']],
+            pace=dict(minVisit=240,maxWalk=7,maxDrive=60,extendedDrive=90,extendedDays=1))
+
+    def reject(self, term):
+        self.assertIn(term, ' '.join(audit(self.p)[1]))
+
+    def test_hike(self):
+        rows, errors, notes = audit(self.p)
+        self.assertFalse(errors)
+        self.assertEqual(rows[0][2:8], (240,60,0,60,0,0))
+        self.assertIn('240 分钟',str(notes))
+
+    def test_padding(self):
+        self.day['blocks'][1][1] = self.day['blocks'][2][0] = '09:50'
+        self.reject('净体验仅 50')
+
+    def test_explicit_easy_day(self):
+        self.day.update(kind='light')
+        self.reject('非普通日')
+        self.day.update(reason='约定休息')
+        self.day['blocks'][1][1] = self.day['blocks'][2][0] = '09:50'
+        self.assertFalse(audit(self.p)[1])
+
+    def test_breaks(self):
+        self.day['blocks'][1][0]='08:45'
+        self.day['blocks'][2][3]='山'
+        self.day['blocks'][3][-1]='y'
+        for reason in ['重叠','缺少转场','缺可追溯来源']:
+            self.reject(reason)
+
+    def test_limits(self):
+        self.day.update(walkKm=8,drive=30)
+        self.p['pace'].update(maxDrive=30,extendedDrive=55)
+        for reason in ['步行量','自驾总时长','驾驶超限']:
+            self.reject(reason)
+
+    def test_duplicate(self):
+        self.p['end']='2027-02-02'
+        second=deepcopy(self.day)
+        self.p['days'].append(second)
+        self.p['pace']['maxDrive']=50
+        second['blocks'][0][3]='别处'
+        self.reject('重访')
+        self.reject('缺少转场')
+        self.reject('延长驾驶')
+
+    def test_budget(self):
+        self.p['costs'] += [['食物',30,40,'餐'], ['票',None,None,'未知']]
+        self.assertIn('20.00',str(audit(self.p)[2]))
+        self.assertIn('缺价',str(audit(self.p)[2]))
+
+
+
+
+
+class Map(unittest.TestCase):
+    def test_wrong_entrance(self):
+        from traces import validate_traces
+        d=dict(legs=[['去入口','A','B','walking']],spots=[['A',40,0],['B',40.01,0]],
+               traces=[[0,0,1,'x',[[40,0],[40.005,.001],[40.01,0]]]])
+        validate_traces(d,{'x':1})
+        d['spots'][1][1] += .005
+        with self.assertRaisesRegex(ValueError,'偏离'):
+            validate_traces(d,{'x':1})
+        d['traces'][0][4].pop(1)
+        with self.assertRaisesRegex(ValueError,'起终点'):
+            validate_traces(d,{'x':1})
+
+
+if __name__=='__main__':
+    unittest.main()

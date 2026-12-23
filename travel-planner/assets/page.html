@@ -101,7 +101,38 @@ dialog button{background:none;border:0;font-size:24px;color:inherit;cursor:point
 @media(max-width:1120px){.feature{grid-template-columns:79px 1fr;gap:9px}.thumb img{height:78px}.feature a{font-size:15px}}
 @media(max-width:990px){.pair{grid-template-columns:minmax(0,1fr)}.feature{grid-template-columns:105px 1fr}}
 @media(max-width:800px){.rich figure{aspect-ratio:1.65}.gallery-title{gap:4px;display:block}.gallery-title time{display:block;margin-bottom:8px}.spread.rich{gap:0}.rich .lead{font-size:16px}.pair{gap:14px}.thumb img{height:83px}.feature a{font-size:16px}.activity{font-size:14px}.feature{grid-template-columns:30% 1fr;gap:14px}}
+.atlas{grid-template-columns:36fr 60fr;gap:4%}.atlas h1,.gallery-title h2{font-family:"Songti SC",serif;font-weight:750}
+.atlas h1{font-size:clamp(29px,3vw,40px)}.atlas p:not(.eyebrow){font-size:15px}
+.stage{font-size:15px;align-items:center;padding:6px 0}.stage span{min-width:66px;font-size:14px}.stage i{margin-left:auto;font-size:13px;color:var(--tone);font-style:normal}
+.stage:after{content:"↓";color:var(--tone)}.atlas .map{height:420px}.mapbar{justify-content:space-between}
+.prep{font-size:15px;margin:0 0 18px;border-top:1px solid var(--line);padding-top:13px}.prep a{font-weight:650;margin-right:15px}
+nav.strip{flex-wrap:wrap;gap:0;overflow:visible;padding:5px 0}.strip a{text-align:center;flex:1 0 49px;background:none;padding:6px 2px;font-size:14px}
+.openDay{font:600 15px system-ui;cursor:pointer;border:none;background:transparent;color:var(--ink);margin-left:auto;padding:7px 0}
+.openDay:hover{text-decoration:underline}.gallery-title{align-items:center;gap:15px}
+.gallery-title h2{font-size:clamp(22px,2.2vw,29px)}
+.pick{padding:10px 0 13px}.pick h3{display:flex;justify-content:space-between;gap:8px;color:var(--ink)}
+.pick h3 span{font-size:12px;font-weight:400;color:var(--tone)}
+.rich .lead{line-height:1.75;font-size:16px}.activity{font-size:14px}
+.hint{border-left:3px solid var(--accent);padding:1px 12px;font-size:15px;margin:8px 0}.hint b{color:var(--accent);margin-right:9px}
+.routeLine{font-size:15px;font-weight:650;margin-top:10px}
+.stop{display:grid;grid-template-columns:88px 1fr;gap:12px;padding:13px 0}
+.stop>span{font-size:14px;color:var(--accent);font-weight:650}
+.stop a{font-weight:650}.stop p{margin:4px 0 0;line-height:1.65}
+.detail{grid-template-columns:54fr 42fr;align-items:start}.local{position:sticky;top:85px}.local p{margin-top:8px;font-size:14px;color:var(--tone)}
+.detail .map{height:305px}.directions{border-block:1px solid var(--line);padding:10px 0;display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px}
+.local h3{font-size:15px;margin-top:12px}.source-list{margin:6px 0 18px}.source-list summary{color:var(--tone);font-size:14px}
+.mapkey button{font:inherit;font-size:14px;border:0;background:none;cursor:pointer;color:var(--ink);padding:4px 10px 4px 0;text-decoration:underline;text-underline-offset:3px}
+.mapkey b{margin-right:3px}.stay-link{display:block;color:var(--tone);font-size:14px;margin-top:6px}
+.map .base-tag{font-size:12px;padding:2px 5px;line-height:1.35}.map .base-tag:before{display:none}
+@media(max-width:800px){
+ .atlas,.detail{grid-template-columns:100%;gap:14px}.atlas .map{height:290px}
+ .local{position:static}.strip a{flex-basis:14.28%}.gallery-title{display:grid;grid-template-columns:1fr auto;gap:6px}
+ .gallery-title h2{grid-row:2;grid-column:span 2}.gallery-title time{margin:0}.stop{grid-template-columns:68px 1fr;gap:9px}
+ .detail .map{height:260px}.feature{grid-template-columns:110px 1fr}
+ .stage{gap:7px}.pick h3{flex-wrap:wrap}.stage i{font-size:12px}
+}
 @media print{header,nav{display:none!important}article,.sheet{break-inside:avoid}}
+.map-warning{position:absolute;bottom:22px;left:8px;right:8px;background:#fff;padding:7px;z-index:700;color:#593e24}
 </style></head>
 <body>
 <section id="fallback" class="wrap">@@FALLBACK@@</section>
@@ -133,14 +164,14 @@ const drive=days.reduce((v,d)=>v+d.drive,0),mapBox=id=>`<div class="map" id="${i
 
 function feature(p,d,i,n){
  const [category,name,desc,ref,url]=p;
- const dest=typeof ref==='number'?a('https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(d.spots[ref][0]),name):src(ref,name);
+ const dest=typeof ref==='number'?a('https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(d.spots[ref][0]),name):ref.startsWith('map:')?searchPlace(ref.slice(4),name):src(ref,name);
  const photo=url?`<button class="thumb" data-image="${i},${n}" aria-label="放大照片 · ${e(name)}"><img src="${e(url)}" referrerpolicy="no-referrer" alt="${e(name)}" loading="lazy"></button>`:'';
- return `<div class="feature${url?'':' noimage'}">${photo}<div>${dest}<small>${e(desc)}</small></div></div>`;
+ return `<div class="feature${url?'':' noimage'}">${photo}<div>${dest}<small>${e(desc)}</small>${category==='住宿'?'<a class="stay-link" href="#stays">房型、费用与退订条件 →</a>':''}</div></div>`;
 }
 function picks(d,i){
  return ['景点','饮食','住宿'].map((cat,j)=>{
  const items=d.picks.map((p,n)=>p[0]===cat?feature(p,d,i,n):'').join('');
- return items?`<section class="pick"><h3>${['主要景点','美食推荐','住宿'][j]}</h3><div class="pair">${items}</div></section>`:'';
+ return items?`<section class="pick"><h3>${['沿途看点','吃什么','今晚住哪'][j]}<span>${['点照片放大 · 点名称看地点或介绍','餐费按每人估算','点名称查看房源'][j]}</span></h3><div class="pair">${items}</div></section>`:'';
  }).join('');
 }
 function openPhoto(i,n){
@@ -151,19 +182,34 @@ function openPhoto(i,n){
  el('photo').showModal();
 }
 
+const searchPlace=(place,label)=>a('https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(place),label);
+const leg=(label,from,to,mode)=>a('https://www.google.com/maps/dir/?api=1&origin='+encodeURIComponent(from)+'&destination='+encodeURIComponent(to)+'&travelmode='+mode,label);
+function guide(d,i){
+ const steps=d.steps||d.spots.map(([name,,,desc],j)=>['第 '+(j+1)+' 站',name,name,desc]);
+ const stats=d.minutes?'<p><b>预计游览 '+d.minutes[0]+' 分钟</b> · 移动 '+(d.minutes[1]+d.minutes[2])+' 分钟 · 用餐与休息 '+(d.minutes[3]+d.minutes[5])+' 分钟 · 预留 '+d.minutes[4]+' 分钟</p><p>'+e(d.why)+'</p>':'';
+ const list=steps.map(([when,name,place,note],j)=>`<div class="stop"><span>${e(when)}</span><div>${place?searchPlace(place,name):'<strong>'+e(name)+'</strong>'}<p>${e(note)} ${d.blocks?.[j]?.[6]?src(d.blocks[j][6],'依据'):''}</p></div></div>`).join('');
+ const links=(d.legs||[]).map(v=>leg(...v)).join('');
+ return `${stats}${links?'<div class="directions"><b>分段导航</b>'+links+'</div>':''}<div class="detail"><div>${list}</div><div class="local">${mapBox('detail'+i)}<div class="mapkey">${d.spots.map((s,j)=>'<button type="button" data-spot="'+i+','+j+'"><b>'+(j+1)+'</b>'+e(d.labels?.[j]||s[0])+'</button>').join('')}</div><p>${e(d.mapNote||'地图标出主要地点。详细走法和当日路况请打开导航查看。')}</p></div></div>`;
+}
+const bases=t.bases||[];
 document.title=t.title;
 el('route').innerHTML=`<div class="atlas"><div><p class="eyebrow">${dates}</p><h1>${e(t.title)}</h1><p>${e(t.intro)}</p>
-${sections.map((i,j)=>{const last=sections[j+1]||days.length;return `<a class="stage" href="#d${i}"><span>D${i+1}${last>i+1?' – '+last:''}</span>${e(days[i].stage)}</a>`}).join('')}
+${sections.map((i,j)=>{const last=sections[j+1]||days.length;return `<a class="stage" href="#d${i}"><span>${fmt(i)}${last>i+1?'–'+(date(i).getUTCMonth()===date(last-1).getUTCMonth()?date(last-1).getUTCDate():fmt(last-1)):''}</span><b>${e(days[i].stage)}</b><i>${e(days[i].stageNote||'')}</i></a>`}).join('')}
 ${drive?`<small>预计自驾合计 ${Math.floor(drive/60)} 小时 ${drive%60} 分钟</small>`:''}</div>
-<div>${mapBox('atlas')}<small>虚线表示游览顺序，点地名打开导航。</small><div class="mapbar"><button id="fitMap">查看全程</button><button id="switchMap" hidden>切换在线地图</button><small>点击标记查看地点。</small></div></div></div>
+<div>${mapBox('atlas')}<div class="mapbar"><button id="fitMap">查看全程</button><button id="switchMap" hidden>切换在线地图</button><small>${bases.length?'按顺序标出各段地点。点标记查看各日。':'点标记查看地点和当日安排。'}</small></div></div></div>
+${t.priority?'<div class="prep"><a href="'+(t.priorityPage==='#stays'?'#stays':'#book')+'">出发前先确认 →</a>'+e(t.priority)+'</div>':''}
 <nav class="strip" aria-label="按日期跳转">${days.map((_,i)=>`<a href="#d${i}">${fmt(i)}</a>`).join('')}</nav>
 ${days.map((d,i)=>`<article id="d${i}"><div class="gallery-title"><time>${date(i).getUTCMonth()+1} 月 ${date(i).getUTCDate()} 日　周${'日一二三四五六'[date(i).getUTCDay()]}</time><h2>${e(d.title)}</h2></div>
-<div class="spread ${d.picks?.length?'rich':''}"><div><figure id="f${i}">${d.photo?`<img loading="lazy" referrerpolicy="no-referrer" src="${e(d.photo)}" alt="${e(d.title)}"><figcaption>${src(d.credit,'照片来源')}</figcaption>`:mapBox('mini'+i)}</figure><span class="activity">${e(d.activity||'')}</span></div>
+<div class="spread ${d.picks?.length?'rich':''}"><div><figure id="f${i}">${d.photo?`<img loading="lazy" referrerpolicy="no-referrer" src="${e(d.photo)}" alt="${e(d.title)}"><figcaption>${src(d.credit,'照片来源')}</figcaption>`:mapBox('mini'+i)}</figure><div class="routeLine">${e(d.route)}</div><span class="activity">${e(d.activity||'')}</span>${d.tip?'<div class="hint"><b>'+e(d.tip[0])+'</b>'+e(d.tip[1])+'</div>':''}</div>
 <div><p class="lead">${e(d.story||d.route)}</p>${d.picks?.length?picks(d,i):'<dl>'+row('主要景点',d.spots.map(s=>nav(s,true)).join('　'))+row('美食推荐',excerpt(d.food))+row('住宿',d.stay&&e(d.stay))+'</dl>'}</div></div>
-<details id="info${i}"><summary>当日行程与备选路线</summary><h3>${e(d.route)}</h3><dl>${row('交通',e(d.transport))}${row('步行',e(d.walk))}${row('天气',d.weather&&e(d.weather))}</dl><div class="detail"><div>
-${d.spots.map((s,j)=>`<div class="stop"><b>${j+1}</b>${nav(s)}<br>${e(s[3])} <small>${src(s[4],'核对')}</small></div>`).join('')}</div>
-<div>${mapBox('detail'+i)}</div></div><dl>${row('饮食',e(d.food))}${row('住宿',d.stay&&e(d.stay))}${row('可选',e(d.extra))}${row('备选',e(d.fallback))}</dl>
-<p class="pills">${d.refs.map(k=>src(k)).join('')}</p><a href="#d${i}" data-back="${i}">收起详情，返回当天</a></details></article>`).join('')}`;
+<details id="info${i}"><summary>当日行程与备选路线</summary><h3>${e(d.route)}</h3>${guide(d,i)}<dl>${row('临时调整',e(d.fallback))}${row('可选',e(d.extra))}</dl><details class="source-list"><summary>查看交通、步行和用餐细节</summary><dl>${row('交通',e(d.transport))}${row('步行',e(d.walk))}${row('天气',d.weather&&e(d.weather))}${row('饮食',e(d.food))}${row('住宿',d.stay&&e(d.stay))}</dl></details>
+<details class="source-list"><summary>查看交通、开放时间与参考资料</summary><p class="pills">${[...new Set([...d.refs,...d.spots.map(s=>s[4])])].map(k=>src(k)).join('')}</p></details><a href="#d${i}" data-back="${i}">收起详情，返回当天</a></details></article>`).join('')}`;
+days.forEach((d,i)=>{
+ const btn=document.createElement('button'), detail=el('info'+i);
+ btn.className='openDay';btn.textContent='当日详情 ↘';btn.setAttribute('aria-controls',detail.id);
+ btn.onclick=()=>{detail.open=true;detail.scrollIntoView({block:'start'})};
+ detail.style.scrollMarginTop='72px';el('d'+i).querySelector('.gallery-title').append(btn);
+});
 document.querySelectorAll('[data-image]').forEach(btn=>{
  btn.onclick=()=>openPhoto(...btn.dataset.image.split(',').map(Number));
  const img=btn.firstElementChild;
@@ -188,27 +234,80 @@ function showMap(id,idx){
  const net=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:attrib});
  const local=baseURI?L.imageOverlay(baseURI,localBounds,{attribution:attrib,alt:'内置地图'}):null;
  layers.set(m,{local,net});
- net.on('tileerror',()=>{if(local&&online){online=false;swap()}});
- (online?net:local).addTo(m);
- const pts=[],groups=new Map();
- days.forEach((d,i)=>{
-   if(idx!=null&&i!==idx)return;
-   (idx==null&&days.length>1?[d.spots[d.focus||0]]:d.spots).forEach((s,j)=>{
-     const pt=[s[1],s[2]],k=pt.join(','),num=idx==null&&days.length>1?i+1:j+1;
-     pts.push(pt);if(!groups.has(k))groups.set(k,{pt,num,links:[]});
-     groups.get(k).links.push(`<a href="#d${i}">D${i+1}</a> · ${nav(s)}`);
-   });
+ net.on('tileerror',()=>{
+  if(local&&online){online=false;swap()}
+  else if(!local&&!el(id).querySelector('.map-warning')){
+   const msg=document.createElement('small');msg.className='map-warning';
+   msg.textContent='街道底图暂时无法载入，标记仅示相对位置。请联网打开分段导航。';
+   el(id).append(msg);
+  }
  });
- if(pts.length>1)L.polyline(pts,{color:'#a14423',weight:2.5,dashArray:'5 6',interactive:false}).addTo(m);
- for(const {pt,num,links} of groups.values()){
-   const icon=L.divIcon({className:'pin',html:'<b>'+num+'</b>',iconSize:[30,30]});
-   const pin=L.marker(pt,{icon,title:String(num)}).addTo(m).bindPopup(links.join('<br>'));
-   if(id==='atlas'&&days.length<=5&&idx==null&&days.length>1){
-     const text=days[num-1].mapLabel||days[num-1].stage;
-     pin.bindTooltip(e(text),{permanent:true,direction:num%2?'left':'right',offset:[num%2?-10:10,0],opacity:1});
-   }
+ (online?net:local).addTo(m);
+ const pts=[], stops=[];
+ const grouped=id==='atlas'&&bases.length;
+ if(grouped){
+  bases.forEach(([name,lat,lon,start,end],j)=>{
+   const links=days.slice(start,end+1).map((d,i)=>'<a href="#d'+(i+start)+'">'+fmt(i+start)+' '+e(d.title)+'</a>');
+   stops.push({pt:[lat,lon],num:j+1,txt:name,links});
+  });
+ }else{
+  days.forEach((d,i)=>{
+   if(idx!=null&&i!==idx)return;
+   const overview=idx==null&&days.length>1;
+   (overview?[d.spots[d.focus||0]]:d.spots).forEach((s,j)=>{
+    const num=overview?i+1:j+1;
+    const txt=overview&&days.length<=5?(d.mapLabel||d.stage):'';
+    stops.push({pt:[s[1],s[2]],num,txt,links:['<a href="#d'+i+'">'+fmt(i)+'</a> · '+nav(s)]});
+   });
+  });
  }
- const fit=()=>m.fitBounds(pts,{padding:[id==='atlas'&&days.length>1&&days.length<=5?75:26,32],maxZoom:16,animate:false});fit();
+ stops.forEach(s=>pts.push(s.pt));
+ const shown=idx==null?days:[days[idx]];
+ for(const d of shown){
+  for(const [j,,,ref,line] of d.traces||[]){
+   const mode=d.legs[j][3];
+   const path=L.polyline(line,{color:mode==='driving'?'#16645b':'#85480d',weight:4,opacity:.85,dashArray:mode==='walking'?'5 6':null}).addTo(m);
+   path.bindPopup(e(d.legs[j][0])+' · '+src(ref,'路线依据'));
+   pts.push(...[path.getBounds().getSouthWest(),path.getBounds().getNorthEast()]);
+  }
+ }
+ const fit=()=>m.fitBounds(pts,{paddingTopLeft:[58,36],paddingBottomRight:[id==='atlas'&&days.length>1?54:28,36],maxZoom:16,animate:false});fit();
+ const pins=L.layerGroup().addTo(m);
+ function draw(){
+  pins.clearLayers();
+  const clusters=[];
+  for(const s of stops){
+   const pos=m.latLngToContainerPoint(s.pt);
+   const found=clusters.find(c=>c.pos.distanceTo(pos)<32);
+   if(found){found.links.push(...s.links);found.numbers.push(s.num);if(s.txt)found.names.push(s.txt)}
+   else clusters.push({...s,links:[...s.links],numbers:[s.num],names:s.txt?[s.txt]:[],pos});
+  }
+  const occupied=clusters.map(({pos})=>[pos.x-15,pos.y-15,pos.x+15,pos.y+15]);
+  const size=m.getSize();
+  for(const {pt,pos,links,numbers,names} of clusters){
+   const code=numbers.length>1?numbers[0]+'+':numbers[0];
+   const icon=L.divIcon({className:'pin',html:'<b>'+code+'</b>',iconSize:[30,30]});
+   const pin=L.marker(pt,{icon,title:names.join('、')||numbers.join('、')}).addTo(pins).bindPopup(links.join('<br>'));
+   if(names.length){
+    const txt=names.join(' / '),w=txt.length*13+12;
+    for(const [dir,l,y] of [['right',pos.x+18,pos.y-11],['left',pos.x-18-w,pos.y-11],['top',pos.x-w/2,pos.y-42],['bottom',pos.x-w/2,pos.y+19]]){
+     if(l<0||l+w>size.x||y<0||y+23>size.y||occupied.some(([a,b,c,d])=>a<l+w&&c>l&&b<y+23&&d>y))continue;
+     occupied.push([l,y,l+w,y+23]);
+     pin.bindTooltip(e(txt),{permanent:true,className:'base-tag',direction:dir,offset:dir==='right'?[12,0]:dir==='left'?[-12,0]:[0,dir==='top'?-13:13],opacity:1});break
+    }
+   }
+  }
+ }
+ draw();m.on('zoomend resize',draw);
+ if(idx!=null&&id.startsWith('detail')){
+  const buttons=el('d'+idx).querySelectorAll('[data-spot]');
+  buttons.forEach((btn,j)=>btn.onclick=()=>{
+   m.setView(pts[j],16,{animate:false});
+   L.popup().setLatLng(pts[j]).setContent(nav(days[idx].spots[j])).openOn(m);
+  });
+  const all=document.createElement('button');all.textContent='查看当天全程';all.onclick=()=>{m.closePopup();fit()};
+  el(id).nextElementSibling.append(all);
+ }
  if(id==='atlas'){el('fitMap').onclick=fit;el('switchMap').hidden=!baseURI;el('switchMap').onclick=()=>{online=!online;swap();fit()};}
 }
 el('fallback').hidden=true;
@@ -313,6 +412,6 @@ function change(){
  if(page==='route')fired.forEach(m=>m.invalidateSize());
  if(item)item.scrollIntoView();else scrollTo(0,0);
 }
-document.querySelectorAll('[data-back]').forEach(a=>a.onclick=()=>{el('info'+a.dataset.back).open=false});
+document.querySelectorAll('[data-back]').forEach(a=>a.onclick=()=>{el('info'+a.dataset.back).open=false;el('d'+a.dataset.back).scrollIntoView()});
 addEventListener('hashchange',change);change();
 </script></body></html>

@@ -7,6 +7,8 @@ import json
 import math
 import sys
 from atlas import backdrop, fallback
+from check_plan import audit
+from traces import validate_traces
 
 ASSETS = Path(__file__).resolve().parents[1] / 'assets'
 
@@ -43,10 +45,22 @@ def validate(t, folder):
         check(title and key, '缺来源名')
         url(link)
     days = t['days']
+    def words(row, size):
+        return isinstance(row,list) and len(row)==size and all(isinstance(v,str) and v.strip() for v in row)
+    for name, lat, lon, start, end in t.get('bases',[]):
+        check(name and -90<=lat<=90 and -180<=lon<=180 and type(start)==type(end)==int and 0<=start<=end<len(days),'全程地图的地点、日期或坐标无效')
     count = (date.fromisoformat(t['end']) - date.fromisoformat(t['start'])).days + 1
     check(len(days) == count, f'日期应有 {count} 天，实际 {len(days)} 天')
     for i, d in enumerate(days, 1):
         fields(d, 'stage title route transport walk extra fallback food')
+        if 'labels' in d:
+            check(words(d['labels'],len(d['spots'])),f'D{i} 地图标签和坐标不匹配')
+        if 'tip' in d:
+            check(words(d['tip'],2),f'D{i} 提示不完整')
+        for step in d.get('steps',[]):
+            check(words(step,4),f'D{i} 路段缺时间、地名、导航或说明')
+        for leg in d.get('legs',[]):
+            check(words(leg,4) and leg[3] in ['driving','walking','transit','bicycling'],f'D{i} 导航起终点或方式有误')
         check(bool(d.get('stay')) == (i < count), f'D{i} 过夜安排错误')
         if i < count:
             fields(d, 'stay')
@@ -58,9 +72,10 @@ def validate(t, folder):
         for name, lat, lon, desc, key in d['spots']:
             check(name and desc and key in sources, f'D{i} 景点或来源缺失 {key}')
             check(-90 <= lat <= 90 and -180 <= lon <= 180, f'{name} 坐标错误')
+        validate_traces(d, sources)
         for category,name,description,link,photo,credit in d.get('picks',[]):
             check(category in ('景点','饮食','住宿') and name and description, f'D{i} 推荐不完整')
-            check((isinstance(link,str) and link in sources) or (type(link) is int and 0<=link<len(d['spots'])),f'D{i} 推荐链接无效 {name}')
+            check((isinstance(link,str) and (link in sources or (link.startswith('map:') and link[4:].strip()))) or (type(link) is int and 0<=link<len(d['spots'])),f'D{i} 推荐链接无效 {name}')
             if photo:
                 check(credit in sources, f'D{i} 配图缺来源 {name}')
                 if photo.startswith('https://'):
@@ -105,10 +120,29 @@ def build(src, strict=False):
     t = json.loads(src.read_text(encoding='utf-8'))
     if strict:
         check('info' in t, '请按 references/web.md 补全行程与预算分栏 info')
+    if strict and 'pace' not in t:
+        raise ValueError('缺少路线审查数据，见 references/planning.md')
+    if 'pace' in t:
+        rows, errors, pending = audit(t)
+        for warning in pending:
+            print('需判断', warning)
+        if strict:
+            check(not errors, '\n'.join(errors))
+        for d, row in zip(t['days'], rows):
+            d['minutes'] = row[2:8]
+            d['steps'] = [[a+'–'+b, start if start==end else start+' → '+end,
+                           start, note] for a,b,mode,start,end,note,ref in d['blocks']]
+            if strict:
+                for a,b,mode,start,end,note,ref in d['blocks']:
+                    if mode in ('drive','move') and start != end:
+                        check(any(v[1:3]==[start,end] and (v[3]=='driving')==(mode=='drive')
+                                  for v in d.get('legs',[])),
+                              f"D{row[0]} {a} 请核对导航 {start} → {end} 及方式")
     validate(t, src.resolve().parent)
     for i,d in enumerate(t['days'],1):
         if strict:
             fields(d,'story activity')
+            check(d.get('steps') and d.get('tip'),f'D{i} 补全分段走法、导航和当天关键提示')
             check(d.get('picks'), f'D{i} 缺图文推荐')
             photos=[p[4] for p in d['picks'] if p[4]]
             check(len(set(photos))==len(photos) and d.get('photo') not in photos,
@@ -127,6 +161,10 @@ def build(src, strict=False):
     if base:
         s,w,n,e = base[1]
         check(-86<s<n<86 and -181<w<e<181, '底图坐标错误')
+        if strict:
+            points = t.get('bases',[]) + [p for d in t['days'] for p in d['spots']]
+            for name,lat,lon,*_ in points:
+                check(s<=lat<=n and w<=lon<=e, f'{name} 超出内置地图')
         bounds = [[s,w],[n,e]]
     else:
         bounds = None

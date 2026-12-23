@@ -1,0 +1,136 @@
+"""Find contradictions in a route draft. No claim about real-world feasibility."""
+from collections import Counter
+from datetime import date
+from pathlib import Path
+from urllib.parse import urlsplit
+import json
+import math
+import re
+import sys
+import unicodedata
+
+
+def minutes(s):
+    if s == '24:00':
+        return 1440
+    if not re.fullmatch(r'(?:[01]\d|2[0-3]):[0-5]\d', s):
+        raise ValueError(f'时间格式错误 {s}')
+    h, m = map(int, s.split(':'))
+    return h * 60 + m
+
+
+def key(s):
+    return re.sub(r'[\W_]+', '', unicodedata.normalize('NFKC', s).casefold())
+
+
+def amount(n):
+    return type(n) in (int, float) and math.isfinite(n) and n >= 0
+
+
+def audit(t):
+    errors, review, rows = [], [], []
+    days, pace = t['days'], t['pace']
+    nights = (date.fromisoformat(t['end']) - date.fromisoformat(t['start'])).days
+    if len(days) != nights + 1 or not days:
+        errors.append('天数与日期不符')
+    for k in ('minVisit','maxWalk','maxDrive','extendedDrive','extendedDays'):
+        if (k in ('minVisit','extendedDays') or pace[k] is not None) and not amount(pace[k]):
+            raise ValueError('节奏或上限无效 ' + k)
+    if not pace['minVisit']:
+        errors.append('请写出确认的普通日净体验下限')
+    if not t['costs']:
+        errors.append('缺少费用估算')
+    high = 0
+    for name, lo, hi, note in t['costs']:
+        if lo is None and hi is None:
+            review.append(f'{name} 缺价，合计不完整')
+        elif not amount(lo) or not amount(hi) or lo > hi or not note:
+            errors.append(f'{name} 估算无效')
+        else:
+            high += hi
+    if t['limit'] is not None and high > t['limit']:
+        review.append(f'高值超预算 {high - t["limit"]:.2f} {t["currency"]}，需给出可执行降价方案')
+    previous = None
+    visited, actions = {}, {}
+    long_days = 0
+    for i, d in enumerate(days, 1):
+        tag = f'D{i} '
+        kind = d['kind']
+        if kind not in ('arrival','departure','transfer','rest','light','full'):
+            errors.append(tag + '日型无效')
+        if kind == 'arrival' and i != 1 or kind == 'departure' and i != len(days):
+            errors.append(tag + '抵离日位置有误')
+        if not d['why'].strip() or not d['fallback'].strip() or not d['blocks']:
+            errors.append(tag + '缺体验理由、行动或备选')
+        if kind != 'full':
+            if not d.get('reason','').strip():
+                errors.append(tag + '非普通日缺少依据')
+            review.append(tag + kind + ' 核对是否符合约定 ' + d.get('reason',''))
+        clock = None
+        total = Counter()
+        for a, b, mode, start, end, note, ref in d['blocks']:
+            begin, finish = minutes(a), minutes(b)
+            if mode not in ('visit','drive','move','meal','buffer','rest'):
+                errors.append(tag + '未知活动 ' + mode)
+            if not all(v.strip() for v in (start,end,note)) or finish <= begin:
+                errors.append(tag + a + ' 无效行动或时长')
+            if clock is not None and begin != clock:
+                errors.append(tag + a + (' 时间重叠' if begin < clock else ' 时间缺口'))
+            if previous and key(previous) != key(start):
+                errors.append(tag + a + f' 缺少转场 {previous} → {start}')
+            if ref or mode in ('visit','move','drive'):
+                source = t['sources'].get(ref)
+                if not source or not source[0] or not urlsplit(source[1]).hostname:
+                    errors.append(tag + a + ' 缺可追溯来源 ' + ref)
+            duration = finish - begin
+            total[mode] += duration
+            if mode == 'visit':
+                identity = tuple(sorted((key(start),key(end))))
+                if identity in visited and visited[identity] != i:
+                    other = visited[identity]
+                    if not d.get('repeatReason','').strip():
+                        errors.append(tag + f'与 D{other} 重访 {start}，合并或说明收益')
+                    else:
+                        review.append(tag + f'重访 D{other} ' + d['repeatReason'])
+                visited[identity] = i
+                if key(note) in actions:
+                    review.append(tag + f'与 D{actions[key(note)]} 活动描述相同，请对比')
+                actions[key(note)] = i
+                if duration >= 150:
+                    review.append(tag + f'{start} 持续 {duration} 分钟，查路线或内容依据')
+            previous, clock = end, finish
+        if kind == 'full' and total['visit'] < pace['minVisit']:
+            errors.append(tag + f"净体验仅 {total['visit']} 分钟，低于约定 {pace['minVisit']}")
+        if d['drive'] != total['drive']:
+            errors.append(tag + '自驾总时长与各段不符')
+        if not amount(d['walkKm']) or pace['maxWalk'] is not None and d['walkKm'] > pace['maxWalk']:
+            errors.append(tag + '步行量无效或超限')
+        if pace['maxDrive'] is not None and total['drive'] > pace['maxDrive']:
+            long_days += 1
+            if pace['extendedDrive'] is None or total['drive'] > pace['extendedDrive']:
+                errors.append(tag + '驾驶超限')
+        rows.append((i, kind, total['visit'], total['drive'], total['move'], total['meal'],
+                     total['buffer'], total['rest'], d['walkKm']))
+    if long_days > pace['extendedDays']:
+        errors.append(f'延长驾驶共 {long_days} 天，超过约定')
+    return rows, errors, review
+
+
+def main(path):
+    rows, errors, review = audit(json.loads(Path(path).read_text(encoding='utf8')))
+    print('日 类型 净体验 驾车 其他移动 餐 缓冲 休息 步行km')
+    for row in rows:
+        print(*row)
+    for item in review:
+        print('需判断', item)
+    for item in errors:
+        print('需修正', item)
+    print('仅检查数据中的矛盾。仍须核查真实路径、时长、相似体验、费用和营业条件。')
+    return int(bool(errors))
+
+
+if __name__ == '__main__':
+    try:
+        sys.exit(main(sys.argv[1]))
+    except (KeyError, ValueError, TypeError, IndexError, AttributeError) as err:
+        sys.exit('路线数据不完整，请查 planning.md ' + str(err))

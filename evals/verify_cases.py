@@ -6,6 +6,10 @@ import sys
 import re
 
 
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'travel-planner/scripts'))
+from check_plan import audit
+
+
 def require(condition, message):
     if not condition:
         raise ValueError(message)
@@ -23,6 +27,13 @@ def review(folder, key, dates, n, people, limit, currency, browser=True):
     require((t['start'],t['end']) == dates, 'date shift')
     require(t['people']==people and t['limit']==limit and t['currency']==currency,'budget inputs')
     require(len(days)==n and sum(bool(d.get('stay')) for d in days)==n-1,'day/night count')
+    rows, errors, review_notes = audit(t)
+    require(not errors, str(errors))
+    for row,d in zip(rows,days):
+        d['minutes']=list(row[2:8])
+        d['steps']=[[a+'–'+b, start if start==end else start+' → '+end,start,note]
+                    for a,b,mode,start,end,note,ref in d['blocks']]
+    print(key,'还要独立核实',review_notes)
     for obj in (data,t):
         for d in obj['days']:
             if str(d.get('photo','')).startswith('data:') or (d.get('photo') and not d['photo'].startswith('https:')):
@@ -67,9 +78,11 @@ def compare(folder):
         delta=[i+1 for i,(a,b) in enumerate(zip(old['days'],new['days'])) if a.get(field)!=b.get(field)]
         print(field,delta)
         if field=='stay':
-            require(delta==[13], 'only the thirteenth night should change')
-        if field=='drive':
-            require(delta==[13,14], 'driving change should cover days 13 and 14')
+            require(len(delta)==1 and 1<delta[0]<len(new['days'])-1, 'move one middle night')
+            n=delta[0]-1
+            require(new['days'][n]['stay'] in [old['days'][i]['stay'] for i in (n-1,n+1)], 'not adjacent')
+            require(all(new['days'][i]['blocks']!=old['days'][i]['blocks'] for i in (n,n+1)),
+                    'recheck both affected days')
     for key in ['tasks','costs','bookings']:
         print(key,'changed' if old[key]!=new[key] else 'unchanged')
 
