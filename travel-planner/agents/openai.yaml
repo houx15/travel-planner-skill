@@ -1,4 +1,4 @@
 interface:
   display_name: "旅行规划"
   short_description: "集中收集偏好，确认目的地与路线，再安排预订、每日体验和旅行网页"
-  default_prompt: "请用 $travel-planner 帮我规划旅行。先集中了解需求，调研并给我路线摘要，等我确认后再细化。"
+  default_prompt: "请用 $travel-planner 帮我规划旅行。先集中了解需求，调研并给我路线摘要。若条件冲突，列出改法、花费和取舍，等我选择再细化。"

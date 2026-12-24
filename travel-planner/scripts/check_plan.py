@@ -10,6 +10,7 @@ import sys
 import unicodedata
 from options import choices
 from access import check_access
+from tradeoffs import decision
 
 
 def minutes(s):
@@ -204,11 +205,8 @@ def challenges(t, rows):
     costs = t['costs']
     if limit is not None:
         missing = [name for name,lo,hi,_ in costs if hi is None]
-        balance = limit - sum(hi or 0 for _,_,hi,_ in costs)
-        if balance < 0:
-            yield f'已有估算取高值须省 {-balance:.2f} {t["currency"]}，另有 {len(missing)} 项缺价。请找可买到的替代组合。'
-        elif missing:
-            yield f'其余按高值，{"、".join(missing)} 合计最多 {balance:.2f} {t["currency"]}。这是采购上限，不能填作报价。'
+        if missing or sum(hi for _,_,hi,_ in costs if hi is not None)>limit:
+            yield decision(t)
     driver = max(rows, key=lambda r:r[3])
     if driver[3] and pace["maxDrive"] is not None:
         shifted = driver[3] + 60
