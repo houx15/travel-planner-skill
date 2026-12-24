@@ -43,6 +43,14 @@ class Route(unittest.TestCase):
         self.day['blocks'][3][:2]=['10:15','10:45']
         self.assertFalse(audit(self.p)[1])
 
+    def test_venue_date(self):
+        self.day['blocks'][1][5]='游览湖心城堡'
+        self.reject('缺 eventChecks')
+        self.day['eventChecks']={'09:00':['2027-02-01','x','举行音乐节','改去水鸟保护区']}
+        self.assertFalse(audit(self.p)[1])
+        self.p['start']=self.p['end']='2027-02-02'
+        self.reject('核对日期 2027-02-02')
+
     def test_sailing(self):
         self.day['blocks'][1][5]='乘船看湖中岛屿'
         self.reject('核对船班')

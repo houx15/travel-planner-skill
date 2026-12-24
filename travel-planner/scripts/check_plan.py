@@ -9,7 +9,7 @@ import re
 import sys
 import unicodedata
 from options import choices
-from access import check_access
+from access import check_access, check_events
 from tradeoffs import decision
 
 
@@ -109,6 +109,8 @@ def audit(t):
             if early and not any(minutes(deadline) <= min(early) for _,deadline,_ in decisions):
                 errors.append(tag + '备选时刻早于主线首个动作，需把提前检查写进 decisions')
         errors.extend(tag+x for x in check_access(d,t['sources']))
+        day_date=(date.fromisoformat(t['start'])+timedelta(days=i-1)).isoformat()
+        errors.extend(tag+x for x in check_events(d,t['sources'],day_date))
         check_slots(d,tag,t['sources'],errors)
         clock = None
         total = Counter()
@@ -207,7 +209,7 @@ def verify_review(root,trip,option=None):
     if len(trip['days'])!=len(plan['days']):
         raise ValueError('天数不同')
     for n,(d,approved) in enumerate(zip(trip['days'],plan['days']),1):
-        for field in ('blocks','fallback','walkKm','drive','kind','decisions','why','slots','access','transferException'):
+        for field in ('blocks','fallback','walkKm','drive','kind','decisions','why','slots','access','transferException','eventChecks'):
             if d.get(field)!=approved.get(field):
                 raise ValueError(f'D{n} {field} 与审阅稿不同')
         for *_,ref in d['blocks']:
