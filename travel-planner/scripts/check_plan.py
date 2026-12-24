@@ -225,6 +225,10 @@ def challenges(t, rows):
         missing = [name for name,lo,hi,_ in costs if hi is None]
         if missing or sum(hi for _,_,hi,_ in costs if hi is not None)>limit:
             yield decision(t)
+    if len(rows)>1:
+        fixed=[name for name,lo,hi,_ in costs if lo is not None and lo==hi and hi>0]
+        if fixed:
+            yield '核对单一金额的依据：'+'、'.join(fixed)+'。若住宿只见名录或起价，另查官网房型价和每人价，按同档较高参考重算余量。真实整单或明示的固定价无需人为扩大。'
     driver = max(rows, key=lambda r:r[3])
     if driver[3] and pace["maxDrive"] is not None:
         shifted = driver[3] + 60
