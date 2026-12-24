@@ -23,6 +23,20 @@ class Route(unittest.TestCase):
     def reject(self, term):
         self.assertIn(term, ' '.join(audit(self.p)[1]))
 
+    def test_sailing(self):
+        self.day['blocks'][1][5]='乘船看湖中岛屿'
+        self.reject('核对船班')
+        slot=[['08:40','09:10'],240,'x','错过改岸上步行']
+        self.day['slots']={'09:00':slot}
+        self.reject('未匹配公布班次')
+        slot[0]=['09:00']
+        slot[1]=180
+        self.reject('活动耗时不符')
+        slot[1]=240
+        self.assertFalse(audit(self.p)[1])
+        self.day['slots']={'10:00':slot}
+        self.reject('与当前方案的活动不符')
+
     def test_hike(self):
         rows, errors, notes = audit(self.p)
         self.assertFalse(errors)

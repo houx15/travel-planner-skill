@@ -28,6 +28,35 @@ def amount(n):
     return type(n) in (int, float) and math.isfinite(n) and n >= 0
 
 
+def check_slots(d,tag,sources,errors):
+    """Use documented departures, not the midpoint of a convenient time window."""
+    blocks={b[0]:b for b in d['blocks']}
+    slots=d.get('slots',{})
+    if not isinstance(slots,dict):
+        errors.append(tag+'slots 应按行动开始时刻索引')
+        return
+    for a,b,mode,start,end,note,ref in d['blocks']:
+        if mode not in ('visit','move'):
+            continue
+        text=' '.join([note,sources.get(ref,[''])[0]]) if mode=='visit' or start!=end and not re.search('步行|走到|走向|徒歩|walk',note,re.I) else note
+        if re.search(r'游船|遊船|遊覧船|汽船|乘船|登船|船班|渡轮|渡船|包船|水上游览|航次|搭船|轮渡|船票|游轮|乘坐.*船|フェリー|cruise|ferry',text,re.I) and a not in slots:
+            errors.append(tag+a+' 核对船班。填写 slots 或说明只经过码头、不乘船等原因')
+    for a,item in slots.items():
+        if a not in blocks or blocks[a][2] not in ('visit','move'):
+            errors.append(tag+a+' slots 与当前方案的活动不符')
+            continue
+        if isinstance(item,str) and item.strip():
+            continue  # e.g. walking past an old ferry landing
+        if not isinstance(item,list) or len(item)!=4:
+            errors.append(tag+a+' slots 需列班次、耗时、时刻表来源、错过怎么办')
+            continue
+        times,duration,ref,action=item
+        if not isinstance(times,list) or a not in times or ref not in sources or not action:
+            errors.append(tag+a+' 未匹配公布班次、来源或备选')
+        if not amount(duration) or not duration or minutes(blocks[a][1])-minutes(a)!=duration:
+            errors.append(tag+a+' 活动耗时不符，候班与休息单列，登岛后另等一班需算入全程')
+
+
 def audit(t):
     errors, review, rows = [], [], []
     days, pace = t['days'], t['pace']
@@ -77,6 +106,7 @@ def audit(t):
             early = [int(h)*60+int(m) for h,m in times if int(h)*60+int(m) < first]
             if early and not any(minutes(deadline) <= min(early) for _,deadline,_ in decisions):
                 errors.append(tag + '备选时刻早于主线首个动作，需把提前检查写进 decisions')
+        check_slots(d,tag,t['sources'],errors)
         clock = None
         total = Counter()
         for a, b, mode, start, end, note, ref in d['blocks']:
@@ -149,7 +179,7 @@ def verify_review(root,trip,option=None):
     if len(trip['days'])!=len(plan['days']):
         raise ValueError('天数不同')
     for n,(d,approved) in enumerate(zip(trip['days'],plan['days']),1):
-        for field in ('blocks','fallback','walkKm','drive','kind','decisions','why'):
+        for field in ('blocks','fallback','walkKm','drive','kind','decisions','why','slots'):
             if d.get(field)!=approved.get(field):
                 raise ValueError(f'D{n} {field} 与审阅稿不同')
         for *_,ref in d['blocks']:

@@ -51,7 +51,7 @@ def review(folder, key, dates, n, people, limit, currency, browser=True):
     elif key=='tokyo':
         require(days[0]['stay']==days[1]['stay'], 'hotel change')
     drive = [d['drive'] for d in days]
-    if key=='britain':
+    if key in ('britain','hokkaido'):
         require(max(drive)<=240 and sum(v>180 for v in drive)<=2,'driving limit')
         require(len({d['stage'] for d in days})>1,'no regional groups')
     else:
@@ -72,9 +72,10 @@ def review(folder, key, dates, n, people, limit, currency, browser=True):
     return t
 
 
-def compare(folder):
-    spec=('britain',('2027-06-01','2027-06-20'),20,4,7500,'GBP')
-    old=review(folder/'before',*spec,browser=False)
+def compare(folder,previous=None,region='britain'):
+    limit,currency={'britain':(7500,'GBP'),'hokkaido':(1450000,'JPY')}[region]
+    spec=(region,('2027-06-01','2027-06-20'),20,4,limit,currency)
+    old=review(previous or folder/'before',*spec,browser=previous is not None)
     new=review(folder,*spec)
     for field in ['stay','route','transport','drive','spots','stage']:
         delta=[i+1 for i,(a,b) in enumerate(zip(old['days'],new['days'])) if a.get(field)!=b.get(field)]
@@ -91,7 +92,10 @@ def compare(folder):
 
 if __name__=='__main__':
     folder=Path(sys.argv[1])
-    review(folder/'philly','philly',('2027-05-15','2027-05-15'),1,2,360,'USD')
-    review(folder/'tokyo','tokyo',('2027-04-13','2027-04-15'),3,2,100000,'JPY')
+    snapshots='--snapshots' in sys.argv
+    region='hokkaido' if '--hokkaido' in sys.argv else 'britain'
+    review(folder/('one' if snapshots else 'philly'),'philly',('2027-05-15','2027-05-15'),1,2,360,'USD')
+    review(folder/('three' if snapshots else 'tokyo'),'tokyo',('2027-04-13','2027-04-15'),3,2,100000,'JPY')
     if '--short' not in sys.argv:
-        compare(folder/'britain')
+        compare(folder/('twenty' if snapshots else region),
+                folder/'twenty-before' if snapshots else None,region)
