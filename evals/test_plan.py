@@ -37,6 +37,22 @@ class Route(unittest.TestCase):
         self.day['slots']={'10:00':slot}
         self.reject('与当前方案的活动不符')
 
+    def test_closed_room(self):
+        visit=self.day['blocks'][1]
+        visit[5]='博物馆里看古船'
+        self.reject('缺 access')
+        self.day['access']={'09:00':[['x'],'东侧展厅封闭','西翼壁画',['古船']]}
+        self.reject('排除项')
+        visit[5]='博物馆里看壁画'
+        self.assertFalse(audit(self.p)[1])
+        visit[2]='move'
+        self.reject('必须对应')
+
+    def test_padded_time(self):
+        self.day['blocks'][1:2]=[['09:00','11:00','visit','湖','湖','小径','x'],
+                                ['11:00','13:00','visit','湖','湖','林间','x']]
+        self.assertIn('支撑 240 分钟',' '.join(audit(self.p)[2]))
+
     def test_hike(self):
         rows, errors, notes = audit(self.p)
         self.assertFalse(errors)

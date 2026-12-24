@@ -9,6 +9,7 @@ import re
 import sys
 import unicodedata
 from options import choices
+from access import check_access
 
 
 def minutes(s):
@@ -106,6 +107,7 @@ def audit(t):
             early = [int(h)*60+int(m) for h,m in times if int(h)*60+int(m) < first]
             if early and not any(minutes(deadline) <= min(early) for _,deadline,_ in decisions):
                 errors.append(tag + '备选时刻早于主线首个动作，需把提前检查写进 decisions')
+        errors.extend(tag+x for x in check_access(d,t['sources']))
         check_slots(d,tag,t['sources'],errors)
         clock = None
         total = Counter()
@@ -140,6 +142,15 @@ def audit(t):
                 if duration >= 150:
                     review.append(tag + f'{start} 持续 {duration} 分钟，查路线或内容依据')
             previous, clock = end, finish
+        venues=Counter()
+        for begin,end,mode,_,_,_,ref in d['blocks']:
+            if mode=='visit':
+                venues[ref]+=minutes(end)-minutes(begin)
+        for ref,length in venues.items():
+            if length>=120:
+                review.append(f'{tag}同一依据 {ref} 支撑 {length} 分钟。核对实际线路推荐用时、重合部分和独立体验')
+        if kind=='transfer' and total['visit']<90 and total['drive']<=180:
+            review.append(tag+'转场后只有短暂停留。先试排当地代表体验，再判断是否确需整段休息')
         if kind == 'full' and total['visit'] < pace['minVisit']:
             errors.append(tag + f"净体验仅 {total['visit']} 分钟，低于约定 {pace['minVisit']}")
         if d['drive'] != total['drive']:
@@ -179,7 +190,7 @@ def verify_review(root,trip,option=None):
     if len(trip['days'])!=len(plan['days']):
         raise ValueError('天数不同')
     for n,(d,approved) in enumerate(zip(trip['days'],plan['days']),1):
-        for field in ('blocks','fallback','walkKm','drive','kind','decisions','why','slots'):
+        for field in ('blocks','fallback','walkKm','drive','kind','decisions','why','slots','access'):
             if d.get(field)!=approved.get(field):
                 raise ValueError(f'D{n} {field} 与审阅稿不同')
         for *_,ref in d['blocks']:

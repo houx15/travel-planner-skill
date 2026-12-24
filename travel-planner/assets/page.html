@@ -239,8 +239,10 @@ function guide(d,i){
   const k=block&&(block[2]==='move'||block[2]==='drive')?(d.legs||[]).findIndex(v=>v[1]===block[3]&&v[2]===block[4]&&(v[3]==='driving')===(block[2]==='drive')):-1;
   if(k>=0)used.add(k);
   const mode=k>=0?({walking:'步行',transit:'公共交通',driving:'开车',bicycling:'骑行'})[d.legs[k][3]]:'';
+  const area=block&&d.access?.[block[0]];
+  const openArea=area?'<details><summary>开放范围与走法</summary><p>'+e(area[1])+'</p><p>'+e(area[2])+'</p>'+area[0].map(id=>src(id)).join(' · ')+'</details>':'';
   const go=k>=0?'<div class="step-nav">'+leg(mode+'导航 · '+d.legs[k][0],...d.legs[k].slice(1))+'</div>':'';
-  return `<div class="stop"><span>${e(when)}</span><div>${place?searchPlace(place,name):'<strong>'+e(name)+'</strong>'}<p>${e(note)} ${block?.[6]?src(block[6],'依据'):''}</p>${go}</div></div>`;
+  return `<div class="stop"><span>${e(when)}</span><div>${place?searchPlace(place,name):'<strong>'+e(name)+'</strong>'}<p>${e(note)} ${block?.[6]?src(block[6],'依据'):''}</p>${openArea}${go}</div></div>`;
  }).join('');
  const links=(d.legs||[]).map((v,j)=>used.has(j)?'':leg(...v)).join('');
  return `${checks}${stats}${links?'<div class="directions"><b>分段导航</b>'+links+'</div>':''}<div class="detail"><div>${list}${stationInfo}</div><div class="local">${mapBox('detail'+i)}<div class="mapkey">${d.spots.map((s,j)=>'<button type="button" data-spot="'+i+','+j+'"><b>'+(j+1)+'</b>'+e(d.labels?.[j]||s[0])+'</button>').join('')}</div><p>${e(d.mapNote||'地图标出主要地点。详细走法和当日路况请打开导航查看。')}</p></div></div>`;
