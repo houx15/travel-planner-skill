@@ -23,6 +23,26 @@ class Route(unittest.TestCase):
     def reject(self, term):
         self.assertIn(term, ' '.join(audit(self.p)[1]))
 
+    def test_short_transfer(self):
+        self.day.update(kind='transfer',reason='下午入住')
+        self.day['blocks'][1:2]=[['09:00','09:50','visit','湖','湖','看水鸟','x'],
+                                 ['09:50','13:00','rest','湖','湖','等入住','']]
+        self.reject('换住日净体验 50')
+        self.day['transferException']=dict(constraint='只有一班船',alternative='提前一天，需多住一晚',source='unknown')
+        self.reject('transferException')
+        self.day['transferException']['source']='x'
+        self.assertFalse(audit(self.p)[1])
+        self.assertIn('人工核对限制',str(audit(self.p)[2]))
+
+    def test_intentional_slow_transfer(self):
+        self.p['pace']['minVisit']=90
+        self.day.update(kind='transfer',reason='短途')
+        self.day['blocks'][1][1]='09:50'
+        self.day['blocks'][2][0]='09:50'
+        self.day['blocks'][2][1]='10:15'
+        self.day['blocks'][3][:2]=['10:15','10:45']
+        self.assertFalse(audit(self.p)[1])
+
     def test_sailing(self):
         self.day['blocks'][1][5]='乘船看湖中岛屿'
         self.reject('核对船班')

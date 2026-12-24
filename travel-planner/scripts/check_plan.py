@@ -150,8 +150,24 @@ def audit(t):
         for ref,length in venues.items():
             if length>=120:
                 review.append(f'{tag}同一依据 {ref} 支撑 {length} 分钟。核对实际线路推荐用时、重合部分和独立体验')
-        if kind=='transfer' and total['visit']<90 and total['drive']<=180:
-            review.append(tag+'转场后只有短暂停留。先试排当地代表体验，再判断是否确需整段休息')
+        if kind == 'transfer':
+            transit = total['drive'] + total['move']
+            idle = total['rest'] + total['buffer']
+            short = transit < 270 and total['visit'] * 2 < pace['minVisit']
+            gap = idle >= 120 and total['visit'] < pace['minVisit'] and idle > total['visit']
+            if short or gap:
+                note = (tag + f"换住日净体验 {total['visit']} 分，移动 {transit} 分，"
+                        f"休息和预留 {idle} 分。")
+                exception = d.get('transferException')
+                if not isinstance(exception, dict):
+                    exception = {}
+                ref = exception.get('source')
+                given = all(isinstance(exception.get(k), str) and exception[k].strip()
+                            for k in ('constraint','alternative','source'))
+                if not given or (ref != 'user' and not urlsplit(t['sources'].get(ref, ['', ''])[1]).hostname):
+                    errors.append(note + '先重排退房前、途中或到达后的可用时间。确需保留见换住日 transferException')
+                else:
+                    review.append(note + '人工核对限制和替代。' + exception['constraint'] + ' / ' + exception['alternative'])
         if kind == 'full' and total['visit'] < pace['minVisit']:
             errors.append(tag + f"净体验仅 {total['visit']} 分钟，低于约定 {pace['minVisit']}")
         if d['drive'] != total['drive']:
@@ -191,7 +207,7 @@ def verify_review(root,trip,option=None):
     if len(trip['days'])!=len(plan['days']):
         raise ValueError('天数不同')
     for n,(d,approved) in enumerate(zip(trip['days'],plan['days']),1):
-        for field in ('blocks','fallback','walkKm','drive','kind','decisions','why','slots','access'):
+        for field in ('blocks','fallback','walkKm','drive','kind','decisions','why','slots','access','transferException'):
             if d.get(field)!=approved.get(field):
                 raise ValueError(f'D{n} {field} 与审阅稿不同')
         for *_,ref in d['blocks']:
