@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 88 88" width="88" height="88" role="img" aria-label="Travel Planner">
+  <rect width="88" height="88" rx="23" fill="#163e40"/>
+  <circle cx="54" cy="31" r="13" fill="#f1a457"/>
+  <path d="M12 56 34 23l14 21 7-10 20 22ZM18 64h51" fill="#163e40" stroke="#fffefa" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>
