@@ -12,6 +12,13 @@ async function test(browser,folder,width){
  await page.goto(url,{waitUntil:'domcontentloaded'});
  await page.locator('#atlas .pin').first().waitFor();
  assert.equal(await page.locator('article').count(),n);
+ if(n===1){
+   assert.equal(await page.locator('.stage,.strip,.openDay,[data-back],article > details').count(),0);
+   assert.ok(await page.locator('#d0 .stop').first().isVisible(),'day trip must open straight to the schedule');
+   assert.ok(await page.locator('#d0 .detail #atlas').isVisible());
+ }else{
+   assert.equal(await page.locator('article > details[open]').count(),0);
+ }
  const result={viewport,n,errors,thumbs:[],expected:[]};
  const checkWidth=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'overflow on '+page.url());
  await checkWidth();
@@ -36,7 +43,7 @@ async function test(browser,folder,width){
      const offline=await cold.newPage();
      offline.setDefaultTimeout(5000);
      await offline.goto(url,{waitUntil:'domcontentloaded'});
-     for(let j=-1;j<n;j++){
+     for(let j=-1;j<(n===1?0:n);j++){
        if(j>=0)await offline.locator('#d'+j+' .openDay').click();
        const id=j<0?'atlas':'detail'+j;
        const area=offline.locator('#'+id);
@@ -48,7 +55,7 @@ async function test(browser,folder,width){
        await area.screenshot({path:path.join(folder,width+'-offline-'+id+'.png')});
        if(j>=0)await offline.locator('#d'+j+' [data-back]').click();
      }
-     result.offlinePins=n+1;
+     result.offlinePins=n===1?1:n+1;
    }finally{await cold.close()}
  }
  const marker=page.locator('#atlas .pin').last();
@@ -61,11 +68,13 @@ async function test(browser,folder,width){
  }else await page.locator('#atlas .leaflet-popup').first().waitFor();
  await page.keyboard.press('Escape');
  const amount=await page.locator('.strip a').count();
- assert.equal(amount,n);
+ assert.equal(amount,n===1?0:n);
  const photos=[];
  for(let i=0;i<n;i++){
-   await page.locator('.strip a').nth(i).click();
-   await page.waitForURL(url+'#d'+i);
+   if(n>1){
+     await page.locator('.strip a').nth(i).click();
+     await page.waitForURL(url+'#d'+i);
+   }
    const article=page.locator('#d'+i);
    await article.locator('img:not(.leaflet-tile)').evaluateAll(els=>Promise.all(els.map(x=>{x.loading='eager';return x.decode().catch(()=>null)})));
    const thumbs=article.locator('.thumb');
@@ -80,11 +89,21 @@ async function test(browser,folder,width){
        assert.equal(await page.locator('dialog[open]').count(),0);
      }
    }
+   if(n===1){
+     for(const id of ['atlas','schedule','highlights']){
+       await article.locator('a.jump[href="#'+id+'"]').click();
+       await page.waitForURL(url+'#'+id);
+       await page.waitForFunction(id=>{
+         const box=document.getElementById(id).getBoundingClientRect();
+         return box.top>=0 && box.top<innerHeight;
+       },id);
+     }
+   }
    for(const more of await article.locator('.excerpt summary').all()){
      await more.click();
      await more.click();
    }
-   await article.locator('.openDay').click();
+   if(n>1)await article.locator('.openDay').click();
    await article.locator('.detail .pin').first().waitFor();
    if(process.env.REVIEW_ALL==='1'){
      await page.waitForTimeout(450);
@@ -106,11 +125,14 @@ async function test(browser,folder,width){
    assert.deepEqual(distinct(actual),distinct((day.legs||[]).map(x=>x.slice(1))));
    await article.locator('.mapkey [data-spot]').last().click();
    await article.locator('.local .leaflet-popup').waitFor();
-   await article.locator('.mapkey button').last().click();
+   if(n===1)await page.locator('#fitMap').click();
+   else await article.locator('.mapkey button').last().click();
    await checkWidth();
    if(i===0)await article.screenshot({path:path.join(folder,width+'-day.png'),timeout:12000,style:'header{visibility:hidden!important}'});
-   await article.locator('[data-back]').click();
-   assert.equal(await article.locator(':scope > details').getAttribute('open'),null);
+   if(n>1){
+     await article.locator('[data-back]').click();
+     assert.equal(await article.locator(':scope > details').getAttribute('open'),null);
+   }
    if(await article.locator('img[alt]:not(.leaflet-tile)').evaluateAll(els=>els.some(x=>x.parentElement.tagName==='FIGURE'&&x.naturalWidth>0)))photos.push(i+1);
  }
  result.photos=photos;
@@ -125,6 +147,7 @@ async function test(browser,folder,width){
  for(const section of ['book','todo','route']){
    await page.locator('header nav a[href="#'+section+'"]').click();
    await page.locator('#'+section).waitFor();
+   if(section==='route'&&n===1)assert.ok(await page.locator('#d0 .stop').last().isVisible());
    await checkWidth();
    if(section==='book'){
      const links=new Set();

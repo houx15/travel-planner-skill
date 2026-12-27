@@ -24,6 +24,14 @@ nav.strip{justify-content:start;overflow:auto;border-block:1px solid var(--ink);
 .strip a,.pills a{white-space:nowrap;display:inline-block;padding:8px 13px;background:var(--wash);border-radius:3px}
 .strip a:hover,.strip a.on{background:var(--ink);color:white}
 main>section{scroll-margin-top:76px}
+#highlights,#schedule,#atlas{scroll-margin-top:76px}
+#highlights{margin-top:32px}
+.jump{display:inline-block;font-size:14px;margin:4px 16px 4px 0}
+.day-trip .detail{margin:0;padding-top:6px}
+.day-trip .stop{grid-template-columns:100px 1fr}
+.day-trip .stop>span{font-variant-numeric:tabular-nums}
+.day-trip .prep{margin:6px 0;padding-top:6px}
+.plan-switch+.day-trip{padding-top:0}
 article{padding:32px 0;border-bottom:1px solid var(--line);scroll-margin-top:70px}
 .spread{grid-template-columns:43fr 53fr;margin:18px 0 0;align-items:stretch}
 figure{margin:0;position:relative;min-height:310px;overflow:hidden;background:var(--wash);border-radius:4px}
@@ -141,6 +149,13 @@ nav.strip{flex-wrap:wrap;gap:0;overflow:visible;padding:5px 0}.strip a{text-alig
  .local{position:static;grid-row:1}.strip a{flex-basis:14.28%}.gallery-title{display:grid;grid-template-columns:1fr auto;gap:6px}
  .gallery-title h2{grid-row:2;grid-column:span 2}.gallery-title time{margin:0}.stop{grid-template-columns:68px 1fr;gap:9px}
  .detail .map{height:260px}.feature{grid-template-columns:110px 1fr}
+ .day-trip .local{grid-row:auto}
+ .day-trip .stop{grid-template-columns:54px 1fr}
+ .day-trip .activity{padding:4px 0}
+ .day-trip .hint{margin:5px 0}
+ .day-trip p{margin-bottom:6px}
+ #route:has(.day-trip) .plan-switch{margin:6px 0 12px;padding:6px 0;gap:6px 12px}
+ #route:has(.day-trip) .plan-switch select{width:auto;flex:1;min-width:0}
  .stage{gap:7px}.pick h3{flex-wrap:wrap}.stage i{font-size:12px}
 }
 @media print{header,nav{display:none!important}article,.sheet{break-inside:avoid}}
@@ -245,23 +260,37 @@ function guide(d,i){
   return `<div class="stop"><span>${e(when)}</span><div>${place?searchPlace(place,name):'<strong>'+e(name)+'</strong>'}<p>${e(note)} ${block?.[6]?src(block[6],'依据'):''}</p>${openArea}${go}</div></div>`;
  }).join('');
  const links=(d.legs||[]).map((v,j)=>used.has(j)?'':leg(...v)).join('');
- return `${checks}${stats}${links?'<div class="directions"><b>分段导航</b>'+links+'</div>':''}<div class="detail"><div>${list}${stationInfo}</div><div class="local">${mapBox('detail'+i)}<div class="mapkey">${d.spots.map((s,j)=>'<button type="button" data-spot="'+i+','+j+'"><b>'+(j+1)+'</b>'+e(d.labels?.[j]||s[0])+'</button>').join('')}</div><p>${e(d.mapNote||'地图标出主要地点。详细走法和当日路况请打开导航查看。')}</p></div></div>`;
+ return `${singleDay?'':checks+stats}${links?'<div class="directions"><b>分段导航</b>'+links+'</div>':''}<div class="detail"><div>${singleDay?checks:''}${list}${stationInfo}${singleDay?stats:''}</div><div class="local">${singleDay?mainMap:mapBox('detail'+i)}<div class="mapkey">${d.spots.map((s,j)=>'<button type="button" data-spot="'+i+','+j+'"><b>'+(j+1)+'</b>'+e(d.labels?.[j]||s[0])+'</button>').join('')}</div><p>${e(d.mapNote||'地图标出主要地点。详细走法和当日路况请打开导航查看。')}</p>${singleDay?'<a href="#schedule" class="jump">回到时间表 ↑</a>':''}</div></div>`;
 }
+const singleDay=days.length===1;
 const bases=t.bases||[];
-document.title=t.title;
-el('route').innerHTML=optionPicker()+`<div class="atlas"><div><p class="eyebrow">${dates}</p><h1>${e(t.title)}</h1><p>${e(t.intro)}</p>
+const mainMap=`${mapBox('atlas')}<div class="mapbar"><button id="fitMap">查看全程</button><button id="switchMap" hidden>切换在线地图</button><small>${bases.length?'按顺序标出各段地点。点标记查看各日。':'点带 + 的标记放大，点单站查看安排。'}</small></div>`;
+const intro=`<p class="eyebrow">${dates}</p><h1>${e(t.title)}</h1><p>${e(t.intro)}</p>
 <a id="quote-status" class="warn" href="#budget" hidden></a>
-${sections.map((i,j)=>{const last=sections[j+1]||days.length;return `<a class="stage" href="#d${i}"><span>${fmt(i)}${last>i+1?'–'+(date(i).getUTCMonth()===date(last-1).getUTCMonth()?date(last-1).getUTCDate():fmt(last-1)):''}</span><b>${e(days[i].stage)}</b><i>${e(days[i].stageNote||'')}</i></a>`}).join('')}
-${drive?`<small>预计自驾合计 ${Math.floor(drive/60)} 小时 ${drive%60} 分钟</small>`:''}</div>
-<div>${mapBox('atlas')}<div class="mapbar"><button id="fitMap">查看全程</button><button id="switchMap" hidden>切换在线地图</button><small>${bases.length?'按顺序标出各段地点。点标记查看各日。':'点带 + 的标记放大，点单站查看安排。'}</small></div></div></div>
-${t.priority?'<div class="prep"><a href="'+(t.priorityPage==='#stays'?'#stays':'#book')+'">出发前先确认 →</a>'+e(t.priority)+'</div>':''}
-<nav class="strip" aria-label="按日期跳转">${days.map((_,i)=>`<a href="#d${i}">${fmt(i)}</a>`).join('')}</nav>
-${days.map((d,i)=>`<article id="d${i}"><div class="gallery-title"><time>${date(i).getUTCMonth()+1} 月 ${date(i).getUTCDate()} 日　周${'日一二三四五六'[date(i).getUTCDay()]}</time><h2>${e(d.title)}</h2></div>
-<div class="spread ${d.picks?.length?'rich':''}"><div><figure id="f${i}">${d.photo?`<img loading="lazy" referrerpolicy="no-referrer" src="${e(d.photo)}" alt="${e(d.title)}"><figcaption>${src(d.credit,'照片来源')}</figcaption>`:mapBox('mini'+i)}</figure><div class="routeLine">${e(d.route)}</div><span class="activity">${e(d.activity||'')}</span>${d.tip?'<div class="hint"><b>'+e(d.tip[0])+'</b>'+e(d.tip[1])+'</div>':''}</div>
-<div><p class="lead">${e(d.story||d.route)}</p>${d.picks?.length?picks(d,i):'<dl>'+row('主要景点',d.spots.map(s=>nav(s,true)).join('　'))+row('美食推荐',excerpt(d.food))+row('住宿',d.stay&&e(d.stay))+'</dl>'}</div></div>
-<details id="info${i}"><summary>当日行程与备选路线</summary><h3>${e(d.route)}</h3>${guide(d,i)}<dl>${row('临时调整',e(d.fallback))}${row('可选',e(d.extra))}</dl><details class="source-list"><summary>查看交通、步行和用餐细节</summary><dl>${row('交通',e(d.transport))}${row('步行',e(d.walk))}${row('天气',d.weather&&e(d.weather))}${row('饮食',e(d.food))}${row('住宿',d.stay&&e(d.stay))}</dl></details>
-<details class="source-list"><summary>查看交通、开放时间与参考资料</summary><p class="pills">${[...new Set([...d.refs,...d.spots.map(s=>s[4])])].map(k=>src(k)).join('')}</p></details><a href="#d${i}" data-back="${i}">收起详情，返回当天</a></details></article>`).join('')}`;
-days.forEach((d,i)=>{
+${singleDay?'':sections.map((i,j)=>{const last=sections[j+1]||days.length;return `<a class="stage" href="#d${i}"><span>${fmt(i)}${last>i+1?'–'+(date(i).getUTCMonth()===date(last-1).getUTCMonth()?date(last-1).getUTCDate():fmt(last-1)):''}</span><b>${e(days[i].stage)}</b><i>${e(days[i].stageNote||'')}</i></a>`}).join('')}
+${drive?`<small>预计自驾合计 ${Math.floor(drive/60)} 小时 ${drive%60} 分钟</small>`:''}`;
+const priority=`${t.priority?'<div class="prep"><a href="'+(t.priorityPage==='#stays'?'#stays':'#book')+'">出发前先确认 →</a>'+e(t.priority)+'</div>':''}`;
+const overview=singleDay?'' : `<div class="atlas"><div>${intro}</div><div>${mainMap}</div></div>
+${priority}
+<nav class="strip" aria-label="按日期跳转">${days.map((_,i)=>`<a href="#d${i}">${fmt(i)}</a>`).join('')}</nav>`;
+function dayArticle(d,i){
+ const heading=`<div class="gallery-title"><time>${date(i).getUTCMonth()+1} 月 ${date(i).getUTCDate()} 日　周${'日一二三四五六'[date(i).getUTCDay()]}</time><h2>${e(d.title)}</h2></div>`;
+ const highlights=`<div class="routeLine">${e(d.route)}</div><span class="activity">${e(d.activity||'')}</span>${d.tip?'<div class="hint"><b>'+e(d.tip[0])+'</b>'+e(d.tip[1])+'</div>':''}`;
+ const gallery=`<div class="spread ${d.picks?.length?'rich':''}"><div><figure id="f${i}">${d.photo?`<img loading="lazy" referrerpolicy="no-referrer" src="${e(d.photo)}" alt="${e(d.title)}"><figcaption>${src(d.credit,'照片来源')}</figcaption>`:mapBox('mini'+i)}</figure>${singleDay?'':highlights}</div>
+<div><p class="lead">${e(d.story||d.route)}</p>${d.picks?.length?picks(d,i):'<dl>'+row('主要景点',d.spots.map(s=>nav(s,true)).join('　'))+row('美食推荐',excerpt(d.food))+row('住宿',d.stay&&e(d.stay))+'</dl>'}</div></div>`;
+ const itinerary=`${guide(d,i)}<dl>${row('临时调整',e(d.fallback))}${row('可选',e(d.extra))}</dl><details class="source-list"><summary>查看交通、步行和用餐细节</summary><dl>${row('交通',e(d.transport))}${row('步行',e(d.walk))}${row('天气',d.weather&&e(d.weather))}${row('饮食',e(d.food))}${row('住宿',d.stay&&e(d.stay))}</dl></details>
+<details class="source-list"><summary>查看交通、开放时间与参考资料</summary><p class="pills">${[...new Set([...d.refs,...d.spots.map(s=>s[4])])].map(k=>src(k)).join('')}</p></details>`;
+ if(singleDay)return `<article id="d0" class="day-trip">${intro}${priority}${highlights}
+ <a href="#atlas" class="jump">路线地图 ↓</a><a href="#highlights" class="jump">沿途图文 ↓</a>
+ <section id="schedule">${itinerary}</section>
+ <section id="highlights">${heading}${gallery}</section></article>`;
+ return `<article id="d${i}">${heading}${gallery}
+ <details id="info${i}"><summary>当日行程与备选路线</summary><h3>${e(d.route)}</h3>${itinerary}
+ <a href="#d${i}" data-back="${i}">收起详情，返回当天</a></details></article>`;
+}
+document.title=t.title;
+el('route').innerHTML=optionPicker()+overview+days.map(dayArticle).join('');
+if(!singleDay)days.forEach((d,i)=>{
  const btn=document.createElement('button'), detail=el('info'+i);
  btn.className='openDay';btn.textContent='当日详情 ↘';btn.setAttribute('aria-controls',detail.id);
  btn.onclick=()=>{detail.open=true;detail.scrollIntoView({block:'start'})};
@@ -312,7 +341,7 @@ function showMap(id,idx){
  });
  (online?net:local).addTo(m);
  const pts=[], stops=[];
- const grouped=id==='atlas'&&bases.length;
+ const grouped=idx==null&&bases.length;
  if(grouped){
   bases.forEach(([name,lat,lon,start,end],j)=>{
    const links=days.slice(start,end+1).map((d,i)=>'<a href="#d'+(i+start)+'">'+fmt(i+start)+' '+e(d.title)+'</a>');
@@ -386,26 +415,28 @@ function showMap(id,idx){
   }
  }
  draw();m.on('zoomend resize',draw);
- if(idx!=null&&id.startsWith('detail')){
+ if(idx!=null&&!id.startsWith('mini')){
   const buttons=el('d'+idx).querySelectorAll('[data-spot]');
   buttons.forEach((btn,j)=>btn.onclick=()=>{
    m.setView(pts[j],16,{animate:false});
    L.popup().setLatLng(pts[j]).setContent(popupSpot(days[idx],days[idx].spots[j])).openOn(m);
   });
-  const all=document.createElement('button');all.textContent='查看当天全程';all.onclick=()=>{m.closePopup();fit()};
-  el(id).parentNode.querySelector('.mapkey').append(all);
+  if(!singleDay){
+   const all=document.createElement('button');all.textContent='查看当天全程';all.onclick=()=>{m.closePopup();fit()};
+   el(id).parentNode.querySelector('.mapkey').append(all);
+  }
  }
- if(id==='atlas'){el('fitMap').onclick=fit;el('switchMap').hidden=!baseURI;el('switchMap').onclick=()=>{online=!online;swap();fit()};}
+ if(id==='atlas'){el('fitMap').onclick=()=>{m.closePopup();fit()};el('switchMap').hidden=!baseURI;el('switchMap').onclick=()=>{online=!online;swap();fit()};}
 }
 el('fallback').hidden=true;
-showMap('atlas',null);
+showMap('atlas',singleDay?0:null);
 const watch=new IntersectionObserver(entries=>entries.forEach(x=>{if(x.isIntersecting){showMap(x.target.id,Number(x.target.id.slice(4)));watch.unobserve(x.target)}}));
 days.forEach((d,i)=>{
  const f=el('f'+i),img=f.querySelector('img');
  if(img){img.onclick=()=>openPhoto(i,-1);img.tabIndex=0;img.setAttribute('role','button');img.onkeydown=ev=>{if(ev.key==='Enter')openPhoto(i,-1)}}
  const alt=()=>{f.innerHTML=mapBox('mini'+i);watch.observe(el('mini'+i))};
  if(!img||img.complete&&!img.naturalWidth)alt();else img.addEventListener('error',alt);
- el('info'+i).ontoggle=()=>{if(el('info'+i).open)showMap('detail'+i,i)};
+ if(!singleDay)el('info'+i).ontoggle=()=>{if(el('info'+i).open)showMap('detail'+i,i)};
 });
 const money=x=>x.toLocaleString('zh-CN',{maximumFractionDigits:2});
 const span=(lo,hi)=>lo==null?'待核价':money(lo)+(hi!==lo?' – '+money(hi):'');
@@ -515,7 +546,7 @@ function change(){
  if(page==='book')showInfo(h);
  document.querySelectorAll('main>section').forEach(s=>s.hidden=s.id!==page);
  document.querySelectorAll('header nav a').forEach(x=>x.classList.toggle('on',x.hash==='#'+page));
- const item=/^d[0-9]+$/.test(h)&&el(h);
+ const item=(/^d[0-9]+$/.test(h)||singleDay&&['atlas','highlights','schedule'].includes(h))&&el(h);
  document.querySelectorAll('.strip a').forEach(x=>x.classList.toggle('on',x.hash==='#'+h));
  if(page==='route')fired.forEach(m=>m.invalidateSize());
  if(item)item.scrollIntoView();else scrollTo(0,0);

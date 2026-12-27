@@ -21,11 +21,13 @@ async function test(browser,folder,width){
    assert.equal(parseFloat((await page.locator('#group-total').innerText()).replaceAll(',','')),Math.round(value*100)/100);
    await page.screenshot({path:path.join(folder,width+'-option-'+j+'-budget.png')});
    await page.locator('header nav a[href="#route"]').click();
+   await page.locator('#route').waitFor();
    assert.equal(await page.locator('#route select[data-option]').inputValue(),String(j));
    for(const [i,delta] of Object.entries(alt.days)){
      const day={...base.days[+i],...delta};
      const article=page.locator('#d'+i);
-     await article.locator('.openDay').click();
+     if(base.days.length>1)await article.locator('.openDay').click();
+     else assert.ok(await article.locator('.stop').first().isVisible(),'day trip must stay expanded after switching');
      const slots=await article.locator('.stop>span').allTextContents();
      assert.deepEqual(slots,day.blocks.map(b=>b[0]+'–'+b[1]));
      const nav=await article.locator('.step-nav a,.directions a').evaluateAll(xs=>xs.map(x=>x.href));
@@ -35,7 +37,7 @@ async function test(browser,folder,width){
      }
      await article.locator('.detail .pin').first().waitFor();
      await article.screenshot({path:path.join(folder,width+'-option-'+j+'-D'+(+i+1)+'.png'),timeout:18000});
-     await article.locator('[data-back]').click();
+     if(base.days.length>1)await article.locator('[data-back]').click();
    }
    await page.locator('#route select[data-option]').selectOption('0');
    await page.waitForURL(u=>!u.search);
