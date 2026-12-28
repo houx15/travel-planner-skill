@@ -160,11 +160,12 @@ nav.strip{flex-wrap:wrap;gap:0;overflow:visible;padding:5px 0}.strip a{text-alig
 }
 @media print{header,nav{display:none!important}article,.sheet{break-inside:avoid}}
 .map-warning{display:block;background:#fff;padding:7px;color:#593e24}
+@@tips.css@@
 </style></head>
 <body>
 <section id="fallback" class="wrap">@@FALLBACK@@</section>
-<header><div class="wrap"><a class="brand" href="#route"><svg width="39" height="34" viewBox="0 0 42 36" aria-hidden="true"><circle cx="27" cy="12" r="9" fill="#e39853"/><path d="M2 26 15 7l8 13 5-7 12 13ZM4 31h34" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" fill="#fffefa"/></svg>旅行手册</a><nav><a href="#route">路线</a><a href="#book">行程与预算</a><a href="#todo">待办</a></nav></div></header>
-<dialog id="photo"><form method="dialog"><b id="photo-title"></b><button aria-label="关闭照片">×</button></form><img id="enlarged" referrerpolicy="no-referrer" alt=""><div id="photo-note"></div></dialog><main class="wrap"><section id="route"></section><section id="book" class="sheet" hidden></section><section id="todo" class="sheet" hidden></section></main>
+<header><div class="wrap"><a class="brand" href="#route"><svg width="39" height="34" viewBox="0 0 42 36" aria-hidden="true"><circle cx="27" cy="12" r="9" fill="#e39853"/><path d="M2 26 15 7l8 13 5-7 12 13ZM4 31h34" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" fill="#fffefa"/></svg>旅行手册</a><nav><a href="#route">路线</a><a href="#tips">出行贴士</a><a href="#book">行程与预算</a><a href="#todo">待办</a></nav></div></header>
+<dialog id="photo"><form method="dialog"><b id="photo-title"></b><button aria-label="关闭照片">×</button></form><img id="enlarged" referrerpolicy="no-referrer" alt=""><div id="photo-note"></div></dialog><main class="wrap"><section id="route"></section><section id="tips" hidden></section><section id="book" class="sheet" hidden></section><section id="todo" class="sheet" hidden></section></main>
 <footer><div class="wrap" id="foot"></div></footer>
 <script type="application/json" id="alternatives">@@OPTIONS@@</script>
 <script type="application/json" id="data">@@TRIP@@</script>
@@ -541,12 +542,22 @@ for(const box of el('todo').querySelectorAll('input')){
  save(true);box.onchange=()=>save(false);
 }
 el('foot').textContent='核查日期 '+t.checked+'　·　行程与预算页可查资料来源，班次、价格和开放情况请出发前再确认。';
+@@tips.js@@
 function change(){
- const h=location.hash.slice(1),page=panels.some(([id])=>id===h)?'book':h==='todo'?h:'route';
+ const h=location.hash.slice(1);
+ const selectedTip=/^tips-(\d+)$/.exec(h), go=/^go-(\d+)$/.exec(h);
+ const page=panels.some(([id])=>id===h)?'book':h==='todo'?h:h==='tips'||selectedTip?'tips':'route';
+ if(page==='tips')tripTips.open(selectedTip?Number(selectedTip[1])-1:null);
  if(page==='book')showInfo(h);
  document.querySelectorAll('main>section').forEach(s=>s.hidden=s.id!==page);
  document.querySelectorAll('header nav a').forEach(x=>x.classList.toggle('on',x.hash==='#'+page));
- const item=(/^d[0-9]+$/.test(h)||singleDay&&['atlas','highlights','schedule'].includes(h))&&el(h);
+ let item=(/^d[0-9]+$/.test(h)||singleDay&&['atlas','highlights','schedule'].includes(h))&&el(h);
+ if(selectedTip)item=el('daily-card');
+ if(go&&days[Number(go[1])-1]){
+   const i=Number(go[1])-1;
+   item=singleDay?el('schedule'):el('info'+i);
+   if(!singleDay)item.open=true;
+ }
  document.querySelectorAll('.strip a').forEach(x=>x.classList.toggle('on',x.hash==='#'+h));
  if(page==='route')fired.forEach(m=>m.invalidateSize());
  if(item)item.scrollIntoView();else scrollTo(0,0);

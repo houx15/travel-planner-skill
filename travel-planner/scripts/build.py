@@ -2,6 +2,7 @@
 from datetime import date
 from pathlib import Path
 from urllib.parse import urlsplit
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import base64
 import json
 import math
@@ -50,12 +51,38 @@ def validate(t, folder):
     days = t['days']
     def words(row, size):
         return isinstance(row,list) and len(row)==size and all(isinstance(v,str) and v.strip() for v in row)
+    if 'packing' in t:
+        groups=t['packing']
+        check(isinstance(groups,list) and groups,'请按用途填写行李清单')
+        for group in groups:
+            check(isinstance(group,list) and len(group)==2 and words(group[:1],1)
+                  and isinstance(group[1],list) and group[1] and words(group[1],len(group[1])),
+                  '行李分组应有名称和具体物品')
+        keys=[(name.strip(),item.strip()) for name,items in groups for item in items]
+        check(len(set(keys))==len(keys),'同组行李重复')
     for name, lat, lon, start, end in t.get('bases',[]):
         check(name and -90<=lat<=90 and -180<=lon<=180 and type(start)==type(end)==int and 0<=start<=end<len(days),'全程地图的地点、日期或坐标无效')
     count = (date.fromisoformat(t['end']) - date.fromisoformat(t['start'])).days + 1
     check(len(days) == count, f'日期应有 {count} 天，实际 {len(days)} 天')
     for i, d in enumerate(days, 1):
         fields(d, 'stage title route transport walk extra fallback food')
+        zone=d.get('timeZone',t.get('timeZone'))
+        if zone is not None:
+            try:
+                check(isinstance(zone,str) and ('/' in zone or zone=='UTC'), '时区格式错误')
+                ZoneInfo(zone)
+            except (ValueError,ZoneInfoNotFoundError) as exc:
+                raise ValueError(f'D{i} 请提供有效的 IANA 时区') from exc
+        if d.get('weatherPlace') is not None:
+            check(zone and isinstance(d['weatherPlace'],str) and
+                  sum(s[0]==d['weatherPlace'] for s in d['spots'])==1,
+                  f'D{i} 天气需要当地时区及唯一的公开地点名')
+        if d.get('meeting') is not None:
+            check(words(d['meeting'],3) and d['meeting'][0] in ('暂定','已确认')
+                  and d.get('blocks') and d['meeting'][1]==d['blocks'][0][3],
+                  f'D{i} 集合状态或地点有误，应与首段起点一致')
+        if d.get('notice') is not None:
+            check(words(d['notice'],3) and d['notice'][2] in sources, f'D{i} 提醒需要核查时间、具体行动与可查来源')
         if 'labels' in d:
             check(words(d['labels'],len(d['spots'])),f'D{i} 地图标签和坐标不匹配')
         if 'tip' in d:
@@ -193,7 +220,7 @@ def build(src, strict=False):
         for i,day in enumerate(alt['days']):
             points_by_day[i].extend(day['spots'])
     html = (ASSETS / 'page.html').read_text(encoding='utf-8')
-    for key in ('leaflet.css','leaflet.js','leaflet-LICENSE'):
+    for key in ('leaflet.css','leaflet.js','leaflet-LICENSE','tips.js','tips.css'):
         html = html.replace('@@'+key+'@@', (ASSETS / key).read_text(encoding='utf-8'))
     html=html.replace('@@OPTIONS@@',json.dumps(variants,ensure_ascii=False,allow_nan=False).replace('<',r'\u003c'))
     map_path = src.resolve().parent / 'map.json'

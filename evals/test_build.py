@@ -32,6 +32,35 @@ class Render(unittest.TestCase):
         build.build(self.path)
         return (self.path.parent/'index.html').read_text()
 
+    def test_tips(self):
+        self.data.update(timeZone='Asia/Tokyo',packing=[['步行',['鞋','水杯']]])
+        d=self.data['days'][0]
+        d.update(meeting=['暂定','A','出口等候'],notice=['前夜','查改线','a'],weatherPlace=d['spots'][0][0])
+        html=self.render()
+        self.assertNotIn('@@tips.',html)
+        for k,value,error in [('timeZone','Nowhere/Invalid','时区'),('weatherPlace','old-stop','公开地点'),
+                              ('meeting',['已确认','B','入口'],'集合'),('notice',['当天','查票','unknown'],'来源')]:
+            with self.subTest(k=k):
+                altered=copy.deepcopy(self.data)
+                altered['days'][0][k]=value
+                with self.assertRaisesRegex(ValueError,error):
+                    build.validate(altered,self.tmp.name)
+        self.data['packing']=[['随身',['手机','手机']]]
+        with self.assertRaisesRegex(ValueError,'重复'):
+            self.render()
+
+    def test_meeting_not_silently_carried_to_retimed_option(self):
+        from options import expand
+        day=self.data['days'][0]
+        day['meeting']=['暂定','A','入口']
+        patch=dict(why='改时间',blocks=copy.deepcopy(day['blocks']))
+        patch['blocks'][0][0]='08:45'
+        alt=dict(label='早班',when='迟到风险',days={'1':patch})
+        with self.assertRaisesRegex(ValueError,'meeting'):
+            expand(self.data,alt)
+        patch['meeting']=None
+        self.assertIsNone(expand(self.data,alt)['days'][0]['meeting'])
+
     def test_embed(self):
         self.data['title'] = '</script> & scenic'
         html = self.render()

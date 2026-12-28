@@ -17,6 +17,8 @@ python3 -B evals/reproduce.py "$trip"
 
 ## 自动化检查
 
+使用时区字段时，Python 的 zoneinfo 需要系统 IANA 时区库。系统没有该库时可安装 tzdata。贴士页的天气检查使用模拟响应，实际查询只在读者点击后发出。
+
 ```sh
 python3 -B -m unittest discover -s evals
 ```
@@ -25,6 +27,8 @@ python3 -B -m unittest discover -s evals
 
 ```sh
 REVIEW_ALL=1 node evals/browser.cjs "$trip"
+# 出行贴士。使用模拟时钟和模拟天气响应，不访问真实预报服务
+node evals/tips.cjs "$trip"
 # 仅对有可切换方案的行程执行
 node evals/options.cjs "$trip"
 ```

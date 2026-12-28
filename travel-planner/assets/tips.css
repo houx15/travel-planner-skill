@@ -1,0 +1,50 @@
+#tips{padding:16px 0 0}
+#tips .plan-switch{margin-top:0}
+#tips h1,#tips h2{margin:0}
+#tips h2{font-size:22px}
+.tip-nav{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:18px}
+.tip-nav nav{flex-wrap:wrap}
+.tip-nav nav span{border-radius:30px;background:#ffe798;padding:3px 14px}
+.tip-nav select,.tip-nav button,.full-day{font:inherit;color:var(--ink);background:var(--wash);border:1px solid #c5d6ce;border-radius:6px;padding:7px 12px;max-width:100%;cursor:pointer}
+.tip-nav button:disabled{display:none}
+.full-day{display:inline-block;font-weight:650;text-decoration:none}
+.prep-notes,.day-note{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px;margin:28px 0}
+.memo{position:relative;padding:20px 24px;background:#fff2bb;border-radius:2px 2px 18px 2px;box-shadow:0 3px 5px #163d3615}
+.memo:before{content:'';position:absolute;left:42%;top:-9px;width:82px;height:19px;transform:rotate(-4deg);background:repeating-linear-gradient(60deg,#efa77490 0 6px,#ffca96a0 6px 12px)}
+.reminders{background:#dcf1e8}
+.reminders:before{transform:rotate(3deg);background:repeating-linear-gradient(60deg,#69acb190 0 6px,#99c8c790 6px 12px)}
+#tips .memo h2{margin-bottom:10px}
+.pack-group,.reminders div{border-top:1px dashed #173c3e35;padding:9px 0}
+.pack-group{display:grid;grid-template-columns:26% 1fr;gap:6px}
+.pack-group>b{color:#74391f}
+.pack-group>div{display:flex;flex-wrap:wrap;gap:2px 14px}
+.pack-group label{padding:2px 0;border:0;gap:7px;cursor:pointer}
+.pack-group input{accent-color:var(--ink);transform:none;margin:0;width:16px;height:16px}
+.pack-group input:checked+span{color:#58604d}
+.reminders div>a{font-weight:650;margin-right:8px}
+.reminders div p{margin:4px 0}
+.forecast,#daily-card{margin:28px 0;scroll-margin-top:80px}
+.wx-strip{display:flex;overflow-x:auto;gap:10px;padding:0 0 10px}
+.wx-strip>div{flex:1 0 148px;max-width:275px;text-align:center;border:1px solid var(--line);border-radius:14px;background:#f3f7f3;padding:12px}
+.wx-strip b,.wx-strip small,.wx-strip strong{display:block}
+.wx-strip strong{color:var(--accent);font-size:18px}
+.wx-strip span{font-size:14px}
+#daily-card{padding:24px 0;border-block:1px solid var(--line)}
+.day-note{margin:14px 0 0}
+.day-note img{display:block;width:100%;height:175px;object-fit:cover;border-radius:7px}
+.start-at{margin:12px 0;border-inline-start:3px solid #367d72;padding-left:14px}
+.start-at b{color:var(--accent)}
+@media(max-width:800px){
+ .prep-notes,.day-note{grid-template-columns:minmax(0,1fr)}
+ .memo{padding:18px}
+ .tip-nav select{width:100%}
+ #tips .plan-switch{padding-top:0;gap:6px 12px}
+ #tips .plan-switch select{width:auto;flex:1;min-width:0}
+ #tips h2{font-size:20px}
+}
+@media(max-width:490px){
+ header .brand{font-size:0;gap:0}
+ header .brand svg{display:block;width:30px}
+ header nav{flex:1}
+ header .wrap,header nav{gap:6px}
+}
